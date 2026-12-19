@@ -313,3 +313,48 @@ def test_demo_workshop_200_capacity_scenario_isolated(tmp_path: Path) -> None:
             assert [c.event_id for c in r2.events_cancelled] == ["DEMO-E01"]
     finally:
         eng.dispose()
+
+
+def test_sequential_crisis_does_not_repeat_previous_cancellations(synth_factory) -> None:
+    """Previously cancelled events must stay Cancelled in new versions without duplicate logs."""
+    # Crisis 1: Cancel E09 via SpeakerCancellation
+    with get_session(synth_factory) as s:
+        r1 = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="SpeakerCancellation",
+                description="DJ Z cancelled",
+                affected_event_id="E09",
+            ),
+        )
+        assert [c.event_id for c in r1.events_cancelled] == ["E09"]
+
+    # Crisis 2: Close V2 (E05 relocates to V1; E09 was already Cancelled)
+    with get_session(synth_factory) as s:
+        r2 = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="VenueClosure",
+                description="Close V2 after E09 was already cancelled",
+                affected_venue_ids=["V2"],
+            ),
+        )
+        assert r2.overall_status == "RESOLVED"
+        assert r2.new_version_number == 3
+        assert r2.events_cancelled == []
+
+        v3_e09 = s.scalar(
+            select(ScheduleEntry)
+            .join(ScheduleVersion, ScheduleEntry.schedule_version_id == ScheduleVersion.id)
+            .where(ScheduleVersion.version_number == 3, ScheduleEntry.event_id == "E09")
+        )
+        assert v3_e09 is not None and v3_e09.status == "Cancelled"
+
+        dup_logs = s.scalars(
+            select(ChangeLog).where(
+                ChangeLog.crisis_id == r2.crisis_id,
+                ChangeLog.change_type == "EventCancelled",
+                ChangeLog.event_id == "E09",
+            )
+        ).all()
+        assert dup_logs == []

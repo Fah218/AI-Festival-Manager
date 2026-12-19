@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Layout from './components/Layout';
 import StudentLayout from './components/StudentLayout';
 import OverviewDashboard from './pages/OverviewDashboard';
@@ -15,25 +15,24 @@ import StudentEventDetail from './pages/student/StudentEventDetail';
 import StudentMyEvents from './pages/student/StudentMyEvents';
 import StudentTimetable from './pages/student/StudentTimetable';
 import StudentNotifications from './pages/student/StudentNotifications';
-import {
-  INITIAL_EVENTS,
-  INITIAL_VENUES,
-  INITIAL_VOLUNTEERS,
-  INITIAL_BUDGET_ITEMS,
-  INITIAL_SPONSORS,
-  INITIAL_LOGS,
-  STUDENT_NOTIFICATIONS,
-} from './data/festivalData';
+import { NeoButton, NeoCard } from './components/NeoUI';
+import { fetchAllFestivalData, submitCrisisRequest } from './api/client';
+import { STUDENT_NOTIFICATIONS } from './data/festivalData';
 
 export default function App() {
   const [portalMode, setPortalMode] = useState('organizer'); // 'organizer' | 'student'
   const [activePage, setActivePage] = useState('overview');
-  const [events, setEvents] = useState(INITIAL_EVENTS);
-  const [venues, setVenues] = useState(INITIAL_VENUES);
-  const [volunteers] = useState(INITIAL_VOLUNTEERS);
-  const [budgetItems, setBudgetItems] = useState(INITIAL_BUDGET_ITEMS);
-  const [sponsors, setSponsors] = useState(INITIAL_SPONSORS);
-  const [logs, setLogs] = useState(INITIAL_LOGS);
+  const [festival, setFestival] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [venues, setVenues] = useState([]);
+  const [volunteers, setVolunteers] = useState([]);
+  const [budgetItems, setBudgetItems] = useState([]);
+  const [sponsors, setSponsors] = useState([]);
+  const [crises, setCrises] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [actionNotice, setActionNotice] = useState(null);
 
   // Student Portal State
   const [studentUser, setStudentUser] = useState(null);
@@ -42,107 +41,101 @@ export default function App() {
   const [registeredIds, setRegisteredIds] = useState(['E03', 'E09']);
   const [notifications, setNotifications] = useState(STUDENT_NOTIFICATIONS);
 
+  const loadFestivalData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
+    setLoadError(null);
+    try {
+      const data = await fetchAllFestivalData();
+      setFestival(data.festival);
+      setEvents(data.events);
+      setVenues(data.venues);
+      setVolunteers(data.volunteers);
+      setBudgetItems(data.budgetItems);
+      setSponsors(data.sponsors);
+      setCrises(data.crises);
+      setLogs(data.logs);
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to connect to Festival.AI backend.');
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFestivalData();
+  }, [loadFestivalData]);
+
   const totalAllocated = budgetItems.reduce((acc, b) => acc + b.allocated, 0);
   const totalSpent = budgetItems.reduce((acc, b) => acc + b.spent, 0);
   const remainingBudget = totalAllocated - totalSpent;
-  const activeCrisesCount = logs.filter((l) => l.type === 'Crisis').length;
+  const activeCrisesCount = crises.length;
 
-  const appendLog = (type, actor, title, description, impact) => {
-    const newLog = {
-      id: `LOG-${101 + logs.length}`,
-      timestamp: 'Just now',
-      type,
-      actor,
-      title,
-      description,
-      impact,
-    };
-    setLogs((prev) => [newLog, ...prev]);
-  };
-
-  const handleUpdateEventStatus = (eventId, newStatus) => {
-    setEvents((prev) =>
-      prev.map((ev) => (ev.id === eventId && ev.status !== 'Completed' ? { ...ev, status: newStatus } : ev))
+  const handleUpdateEventStatus = (eventId) => {
+    setActionNotice(
+      `Event ${eventId} status changes must be processed via Crisis Manager so the backend CP-SAT solver validates constraints.`
     );
-    appendLog('Manual', 'Festival Coordinator', `Updated ${eventId} Status`, `Changed status to ${newStatus}.`, 'Schedule Updated');
   };
 
-  const handleToggleVenue = (venueId) => {
-    setVenues((prev) =>
-      prev.map((v) => (v.id === venueId ? { ...v, status: v.status === 'Open' ? 'Closed' : 'Open' } : v))
-    );
-    const target = venues.find((v) => v.id === venueId);
-    const nextStatus = target?.status === 'Open' ? 'Closed' : 'Open';
-    appendLog('Manual', 'Venue Ops', `${target?.name} marked ${nextStatus}`, `Venue ${venueId} operational status toggled.`, nextStatus);
-  };
-
-  const handleResolveCrisis = (prompt) => {
-    const lower = prompt.toLowerCase();
-
-    if (lower.includes('rain') || lower.includes('v2') || lower.includes('amphitheatre') || lower.includes('close')) {
-      setVenues((prev) => prev.map((v) => (v.id === 'V2' ? { ...v, status: 'Closed' } : v)));
-      setEvents((prev) =>
-        prev.map((ev) =>
-          ev.venueId === 'V2' && ev.status !== 'Completed'
-            ? { ...ev, venueId: 'V1', status: 'Rescheduled' }
-            : ev
-        )
-      );
-      const res = {
-        type: 'Venue Closure Resolved',
-        title: 'Closed V2 (Open Air Amphitheatre) & Relocated Events',
-        explanation:
-          'AI detected outdoor weather risk at V2. Deterministic solver relocated affected non-completed events to V1 (Main Auditorium, 1,500 cap) while keeping completed events untouched.',
-        actions: ['V2 Status → Closed', 'E05, E09, E13, E29, E30 → Moved to V1', 'Completed Events → Locked'],
-      };
-      appendLog('Crisis', 'AI + Deterministic Solver', res.title, res.explanation, '5 Events Relocated');
-      return res;
+  const handleCloseVenueViaCrisis = async (venue) => {
+    if (venue.status !== 'Open') {
+      return null;
     }
-
-    if (lower.includes('sponsor') || lower.includes('voltenergy') || lower.includes('withdraw')) {
-      setSponsors((prev) =>
-        prev.map((s) => (s.id === 'S2' ? { ...s, status: 'Withdrawn' } : s))
-      );
-      setBudgetItems((prev) =>
-        prev.map((b) =>
-          b.id === 'B5' ? { ...b, allocated: Math.max(b.spent, b.allocated - 5000), status: 'Adjusted' } : b
-        )
-      );
-      const res = {
-        type: 'Sponsor Withdrawal',
-        title: 'Rebalanced Budget After VoltEnergy Withdrawal',
-        explanation:
-          'AI parsed ₹75,000 sponsor withdrawal. Deterministic optimizer trimmed non-essential marketing allocation and preserved core event & safety budgets within ₹5L.',
-        actions: ['VoltEnergy → Withdrawn', 'Marketing Cap → -₹5,000', 'Core Events → Unchanged'],
-      };
-      appendLog('Crisis', 'AI + Budget Optimizer', res.title, res.explanation, 'Budget Rebalanced');
-      return res;
-    }
-
-    // Default: Speaker cancellation or general rescheduling
-    setEvents((prev) =>
-      prev.map((ev) =>
-        ev.id === 'E09' && ev.status !== 'Completed'
-          ? { ...ev, speaker: 'DJ Nova (Backup)', status: 'Rescheduled' }
-          : ev
-      )
+    setActionNotice(null);
+    const report = await submitCrisisRequest({
+      crisis_type: 'VenueClosure',
+      description: `Closed ${venue.name} (${venue.id}) from Venue Management`,
+      affected_venue_ids: [venue.id],
+    });
+    await loadFestivalData({ silent: true });
+    setActionNotice(
+      `Closed ${venue.name} (${venue.id}). Updated schedule to v${report.new_version_number} (${report.events_moved.length} moved, ${report.events_cancelled.length} cancelled).`
     );
-    const res = {
-      type: 'Speaker / Schedule Adaptation',
-      title: 'Assigned Backup Artist & Validated Constraints',
-      explanation:
-        'AI identified speaker/artist disruption. Deterministic scheduler assigned standby artist DJ Nova to E09 within the existing honorarium budget.',
-      actions: ['E09 Speaker → DJ Nova (Backup)', 'Status → Rescheduled', 'Budget Impact → ₹0'],
-    };
-    appendLog('Crisis', 'AI + Deterministic Solver', res.title, res.explanation, '1 Event Adapted');
-    return res;
+    return report;
+  };
+
+  const handleSubmitCrisis = async (payload) => {
+    const report = await submitCrisisRequest(payload);
+    await loadFestivalData({ silent: true });
+    return report;
   };
 
   const renderPage = () => {
+    if (loading) {
+      return (
+        <NeoCard className="p-8 text-center">
+          <div className="font-display font-bold text-xl">Loading Festival.AI Backend Data...</div>
+          <p className="text-sm font-semibold text-[#111111]/70 mt-2">
+            Fetching festival, events, venues, volunteers, budget, sponsors, and logs.
+          </p>
+        </NeoCard>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <NeoCard className="p-8 bg-[#FF5D8F]/15">
+          <div className="font-display font-bold text-xl text-[#111111]">
+            Backend Connection Error
+          </div>
+          <p className="text-sm font-semibold text-[#111111]/80 mt-2">{loadError}</p>
+          <div className="mt-4">
+            <NeoButton variant="dark" size="sm" onClick={() => loadFestivalData()}>
+              Retry Connection
+            </NeoButton>
+          </div>
+        </NeoCard>
+      );
+    }
+
     switch (activePage) {
       case 'overview':
         return (
           <OverviewDashboard
+            festival={festival}
             events={events}
             venues={venues}
             volunteers={volunteers}
@@ -162,13 +155,27 @@ export default function App() {
       case 'schedule':
         return <SchedulePlanner events={events} venues={venues} />;
       case 'venues':
-        return <VenueManagement venues={venues} events={events} onToggleVenue={handleToggleVenue} />;
+        return (
+          <VenueManagement
+            venues={venues}
+            events={events}
+            onToggleVenue={handleCloseVenueViaCrisis}
+          />
+        );
       case 'volunteers':
-        return <VolunteerManagement volunteers={volunteers} events={events} />;
+        return <VolunteerManagement volunteers={volunteers} />;
       case 'budget':
         return <BudgetFinance budgetItems={budgetItems} sponsors={sponsors} />;
       case 'crisis':
-        return <CrisisManager onResolveCrisis={handleResolveCrisis} />;
+        return (
+          <CrisisManager
+            events={events}
+            venues={venues}
+            sponsors={sponsors}
+            festival={festival}
+            onSubmitCrisis={handleSubmitCrisis}
+          />
+        );
       case 'logs':
         return <ActivityLog logs={logs} />;
       default:
@@ -254,11 +261,22 @@ export default function App() {
   return (
     <Layout
       activePage={activePage}
-      setActivePage={setActivePage}
+      setActivePage={(page) => {
+        setActionNotice(null);
+        setActivePage(page);
+      }}
       remainingBudget={remainingBudget}
       activeCrisesCount={activeCrisesCount}
       onSwitchToStudent={() => setPortalMode('student')}
     >
+      {actionNotice && (
+        <NeoCard className="p-3 mb-4 bg-[#FFE135] flex items-center justify-between gap-3">
+          <span className="text-xs font-bold text-[#111111]">{actionNotice}</span>
+          <NeoButton size="sm" variant="white" onClick={() => setActionNotice(null)}>
+            Dismiss
+          </NeoButton>
+        </NeoCard>
+      )}
       {renderPage()}
     </Layout>
   );

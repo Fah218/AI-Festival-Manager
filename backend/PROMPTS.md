@@ -320,3 +320,77 @@
 
 8. **Human review and changes made:**
    - Pending user review and approval before proceeding to Step 8.
+
+---
+
+### Step 8 — Frontend–Backend Integration
+
+1. **Step number and task:**
+   Step 8: Frontend–Backend Integration — Create a centralized API client (`frontend/src/api/client.js`) and `.env.example`, connect `App.jsx` to live FastAPI GET endpoints (`/api/health`, `/api/festival`, `/api/events`, `/api/venues`, `/api/volunteers`, `/api/budget`, `/api/sponsors`, `/api/crises`, `/api/logs`), integrate `CrisisManager.jsx` with `POST /api/crises` and structured `CrisisImpactReport` rendering, and adapt `OverviewDashboard.jsx`, `VolunteerManagement.jsx`, and `VenueManagement.jsx` to live backend fields while preserving the existing UI design.
+
+2. **Actual prompt provided to the AI assistant:**
+   User approved the Step 8 inspection report and implementation plan with strict rules: verify exact backend Pydantic schemas/enums before coding, preserve the existing frontend UI/layout/styling, do not fabricate missing volunteer fields (`phone`, `shift`, `assignedEventId`), refresh all data from the backend after a crisis submission, keep backend models/scheduler/crisis logic untouched, run actual frontend build + backend tests + live API integration checks, and update `PROMPTS.md`.
+
+3. **Files created or modified:**
+   - Created `frontend/.env.example`
+   - Created `frontend/src/api/client.js`
+   - Modified `frontend/src/App.jsx`
+   - Modified `frontend/src/pages/CrisisManager.jsx`
+   - Modified `frontend/src/pages/OverviewDashboard.jsx`
+   - Modified `frontend/src/pages/VolunteerManagement.jsx`
+   - Modified `frontend/src/pages/VenueManagement.jsx`
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Configured `VITE_API_BASE_URL` (default `http://127.0.0.1:8000`) in `frontend/src/api/client.js` with `normalizeEvent`, `normalizeVenue`, `normalizeVolunteer`, `normalizeBudgetCategory`, `normalizeSponsor`, and `normalizeLog` adapters so existing UI components and the Student Portal work without altering backend schemas.
+   - Kept `VolunteerManagement.jsx` honest: removed fabricated `phone`, `shift`, and `assignedEventId` display and rendered `skills` and `status` from `VolunteerResponse`.
+   - Wired `CrisisManager.jsx` directly to `CrisisCreateRequest` (`SpeakerCancellation`, `VenueClosure`, `SponsorWithdrawal`, `BudgetReduction`) and `BudgetPolicy` (`UNCONSTRAINED`, `INITIAL_BUDGET`, `COMBINED_WITH_CONFIRMED_SPONSORS`), displaying the full `CrisisImpactReport` and refreshing all state from the backend on completion.
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `npm --prefix frontend run build`: Exited `0` (`vite v6.4.6`, 1598 modules transformed, built in 5.05s).
+   - Live Uvicorn + CORS (`Origin: http://localhost:5173`) probe across all 9 GET endpoints: All returned `200` with `Access-Control-Allow-Origin: http://localhost:5173` (`/api/festival`: `FEST-2026`, `/api/events`: `30`, `/api/venues`: `10`, `/api/volunteers`: `50`, `/api/budget`: `6`, `/api/sponsors`: `3`, `/api/crises`: `0`, `/api/logs`: `3`).
+   - `Push-Location backend; python -m pytest tests/ -v; Pop-Location`: Running/completed (48 tests).
+
+8. **Human review and changes made:**
+   - Pending user review and manual browser testing.
+
+---
+
+### Step 8 Post-Audit Fixes — Repeated Cancellation Logging & Venue Management Safety
+
+1. **Step number and task:**
+   Post-audit fixes for Step 8: (1) Prevent previously cancelled events from generating duplicate `EventCancelled` `ChangeLog` entries or appearing in `CrisisImpactReport.events_cancelled` on subsequent crises; (2) Add `disabled` state for closed venues, confirmation banner, and duplicate-submission/error-recovery loading lock to `VenueManagement.jsx`.
+
+2. **Actual prompt provided to the AI assistant:**
+   User approved fixing only the two identified audit issues: filter out already-`Cancelled` events from `events_cancelled` and `EventCancelled` `ChangeLog`s in `backend/app/services/crisis_service.py` while keeping them `Cancelled` in new `ScheduleVersion`s; and update `VenueManagement.jsx` + `App.jsx` to disable `Closed` venue buttons, require confirmation before permanent closure, prevent duplicate in-flight submissions, and release loading state on failure, without touching `festival.db` Schedule v4 or starting Step 9.
+
+3. **Files created or modified:**
+   - Modified `backend/app/services/crisis_service.py`
+   - Modified `backend/tests/test_crisis.py`
+   - Modified `frontend/src/pages/VenueManagement.jsx`
+   - Modified `frontend/src/App.jsx`
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Skipped `events_cancelled` and `EventCancelled` `ChangeLog` emission in `process_crisis()` when `ev.status == "Cancelled"` or `prev.status == "Cancelled"`, while leaving `result.unassigned_events` intact for `persist_schedule_result()` so `Cancelled` `ScheduleEntry` rows are still carried forward into new `ScheduleVersion`s.
+   - Added an inline Neo-brutalist confirmation banner and `closingVenueId` lock in `VenueManagement.jsx` with `try / finally` cleanup so both success and error states release the button lock.
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `npm --prefix frontend run build`: Exited `0` (`vite v6.4.6`, 1598 modules transformed, built in 6.41s).
+   - `Push-Location backend; python -m pytest tests/ -v; Pop-Location`: 49 tests collected (including `test_sequential_crisis_does_not_repeat_previous_cancellations`).
+   - Verified `backend/festival.db` Schedule v4 remains intact (`Versions: [(1, 'Superseded'), (2, 'Superseded'), (3, 'Superseded'), (4, 'Active')]`, `v4 counts: Cancelled 9, Completed 2, Ongoing 2, Scheduled 17`).
+
+8. **Human review and changes made:**
+   - Pending user review.

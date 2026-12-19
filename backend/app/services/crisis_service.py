@@ -273,6 +273,10 @@ def process_crisis(
 
     for un in result.unassigned_events:
         ev = events_by_id[un.event_id]
+        prev = prev_entries.get(un.event_id)
+        if prev is not None and prev.status == "Cancelled":
+            continue
+        prev_status = prev.status if prev is not None else ev.status
         reason = (
             f"Speaker cancelled ({request.description})"
             if request.crisis_type == "SpeakerCancellation" and un.event_id == request.affected_event_id
@@ -288,7 +292,7 @@ def process_crisis(
                 crisis_id=crisis_row.id,
                 event_id=un.event_id,
                 change_type="EventCancelled",
-                previous_state={"status": ev.status},
+                previous_state={"status": prev_status},
                 new_state={"status": "Cancelled"},
                 reason=reason,
             )

@@ -1,8 +1,27 @@
-import React from 'react';
-import { MapPin, Users, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Users, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { NeoCard, NeoButton, NeoBadge, SectionHeader } from '../components/NeoUI';
 
 export default function VenueManagement({ venues, events, onToggleVenue }) {
+  const [confirmVenue, setConfirmVenue] = useState(null);
+  const [closingVenueId, setClosingVenueId] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
+
+  const handleConfirmClose = async () => {
+    if (!confirmVenue || closingVenueId) return;
+    const target = confirmVenue;
+    setClosingVenueId(target.id);
+    setErrorMsg(null);
+    try {
+      await onToggleVenue(target);
+      setConfirmVenue(null);
+    } catch (err) {
+      setErrorMsg(err?.message || `Failed to close ${target.name} (${target.id}).`);
+    } finally {
+      setClosingVenueId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -10,9 +29,53 @@ export default function VenueManagement({ venues, events, onToggleVenue }) {
         subtitle="10 campus venues with real-time capacity, indoor/outdoor status, and operational controls."
       />
 
+      {confirmVenue && (
+        <NeoCard className="p-4 bg-[#FFE135] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs font-bold text-[#111111]">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-sm font-extrabold">
+                Confirm Permanent Venue Closure: {confirmVenue.id} • {confirmVenue.name}
+              </div>
+              <p className="mt-0.5 font-semibold text-[#111111]/85">
+                This will permanently mark the venue Closed in the database, trigger a VenueClosure crisis re-optimization, and create a new schedule version.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <NeoButton
+              size="sm"
+              variant="white"
+              disabled={closingVenueId !== null}
+              onClick={() => setConfirmVenue(null)}
+            >
+              Cancel
+            </NeoButton>
+            <NeoButton
+              size="sm"
+              variant="danger"
+              disabled={closingVenueId !== null}
+              onClick={handleConfirmClose}
+            >
+              {closingVenueId === confirmVenue.id ? 'Closing...' : 'Confirm Closure'}
+            </NeoButton>
+          </div>
+        </NeoCard>
+      )}
+
+      {errorMsg && (
+        <NeoCard className="p-3 bg-[#FF5D8F] text-white flex items-center justify-between gap-3">
+          <span className="text-xs font-bold">{errorMsg}</span>
+          <NeoButton size="sm" variant="white" onClick={() => setErrorMsg(null)}>
+            Dismiss
+          </NeoButton>
+        </NeoCard>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {venues.map((venue) => {
           const isOpen = venue.status === 'Open';
+          const isClosing = closingVenueId === venue.id;
           const assignedCount = events.filter(
             (e) => e.venueId === venue.id && e.status !== 'Cancelled'
           ).length;
@@ -64,10 +127,14 @@ export default function VenueManagement({ venues, events, onToggleVenue }) {
               <div className="mt-5 pt-3 border-t-2 border-[#111111]/15 flex justify-end">
                 <NeoButton
                   size="sm"
-                  variant={isOpen ? 'danger' : 'mint'}
-                  onClick={() => onToggleVenue(venue.id)}
+                  variant={isOpen ? 'danger' : 'white'}
+                  disabled={!isOpen || closingVenueId !== null}
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setConfirmVenue(venue);
+                  }}
                 >
-                  {isOpen ? 'Close Venue' : 'Reopen Venue'}
+                  {!isOpen ? 'Closed' : isClosing ? 'Closing...' : 'Close Venue'}
                 </NeoButton>
               </div>
             </NeoCard>

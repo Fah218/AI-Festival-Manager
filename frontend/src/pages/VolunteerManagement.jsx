@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Search, Phone } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { NeoCard, NeoBadge, SectionHeader } from '../components/NeoUI';
 
-export default function VolunteerManagement({ volunteers, events }) {
+export default function VolunteerManagement({ volunteers }) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
 
@@ -50,42 +50,44 @@ export default function VolunteerManagement({ volunteers, events }) {
       </NeoCard>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filtered.map((vol) => {
-          const ev = events.find((e) => e.id === vol.assignedEventId);
-          return (
-            <NeoCard key={vol.id} interactive className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="font-mono-num text-xs font-bold text-[#7C3AED]">{vol.id}</span>
-                  <h3 className="font-display font-bold text-base">{vol.name}</h3>
-                </div>
-                <NeoBadge
-                  color={
-                    vol.status === 'Active'
-                      ? 'bg-[#34D399]'
-                      : vol.status === 'Standby'
-                      ? 'bg-[#FFE135]'
-                      : 'bg-[#FAF8F2]'
-                  }
-                >
-                  {vol.status}
-                </NeoBadge>
+        {filtered.map((vol) => (
+          <NeoCard key={vol.id} interactive className="p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="font-mono-num text-xs font-bold text-[#7C3AED]">{vol.id}</span>
+                <h3 className="font-display font-bold text-base">{vol.name}</h3>
               </div>
-              <div className="mt-3 space-y-1.5 text-xs font-semibold text-[#111111]/80">
-                <div>
-                  Role: <span className="font-bold text-[#111111]">{vol.role}</span>
-                </div>
-                <div>
-                  Assigned: <span className="font-bold text-[#111111]">{ev ? `${ev.id} • ${ev.name}` : vol.assignedEventId}</span>
-                </div>
-                <div>Shift: {vol.shift}</div>
-                <div className="flex items-center gap-1 pt-1 text-[#7C3AED] font-mono-num">
-                  <Phone className="w-3 h-3" /> {vol.phone}
-                </div>
+              <NeoBadge
+                color={
+                  vol.status === 'Active'
+                    ? 'bg-[#34D399]'
+                    : vol.status === 'Standby'
+                    ? 'bg-[#FFE135]'
+                    : 'bg-[#FAF8F2]'
+                }
+              >
+                {vol.status}
+              </NeoBadge>
+            </div>
+            <div className="mt-3 space-y-1.5 text-xs font-semibold text-[#111111]/80">
+              <div>
+                Role: <span className="font-bold text-[#111111]">{vol.role}</span>
               </div>
-            </NeoCard>
-          );
-        })}
+              {vol.skills?.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {vol.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#FAF8F2] border border-[#111111]"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </NeoCard>
+        ))}
       </div>
     </div>
   );

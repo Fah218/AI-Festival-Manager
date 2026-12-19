@@ -13,6 +13,7 @@ import {
 import { NeoCard, NeoButton, NeoBadge, StatCard, SectionHeader } from '../components/NeoUI';
 
 export default function OverviewDashboard({
+  festival,
   events,
   venues,
   volunteers,
@@ -57,7 +58,7 @@ export default function OverviewDashboard({
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           title="Expected Attendees"
-          value="5,000"
+          value={(festival?.total_attendees ?? 5000).toLocaleString('en-IN')}
           subtitle="Across 3 Festival Days"
           icon={Users}
           bg="bg-[#FFE135]"
@@ -79,13 +80,13 @@ export default function OverviewDashboard({
           subtitle={`Spent ${formatINR(totalSpent)} of ₹5L`}
           icon={Wallet}
           bg="bg-[#34D399]"
-          badgeText={`${Math.round((remainingBudget / totalAllocated) * 100)}% Left`}
+          badgeText={`${totalAllocated > 0 ? Math.round((remainingBudget / totalAllocated) * 100) : 0}% Left`}
           badgeColor="bg-white text-[#111111]"
         />
         <StatCard
           title="Venues & Volunteers"
-          value={`${openVenues}/10 Open`}
-          subtitle={`${activeVolunteers}/50 Volunteers Active`}
+          value={`${openVenues}/${venues.length} Open`}
+          subtitle={`${activeVolunteers}/${volunteers.length} Volunteers Active`}
           icon={MapPin}
           bg="bg-[#FF6B35]"
           badgeText="0 Conflicts"
