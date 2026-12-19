@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Layout from './components/Layout';
+import StudentLayout from './components/StudentLayout';
 import OverviewDashboard from './pages/OverviewDashboard';
 import EventManagement from './pages/EventManagement';
 import SchedulePlanner from './pages/SchedulePlanner';
@@ -8,6 +9,12 @@ import VolunteerManagement from './pages/VolunteerManagement';
 import BudgetFinance from './pages/BudgetFinance';
 import CrisisManager from './pages/CrisisManager';
 import ActivityLog from './pages/ActivityLog';
+import StudentAuth from './pages/student/StudentAuth';
+import StudentEvents from './pages/student/StudentEvents';
+import StudentEventDetail from './pages/student/StudentEventDetail';
+import StudentMyEvents from './pages/student/StudentMyEvents';
+import StudentTimetable from './pages/student/StudentTimetable';
+import StudentNotifications from './pages/student/StudentNotifications';
 import {
   INITIAL_EVENTS,
   INITIAL_VENUES,
@@ -15,9 +22,11 @@ import {
   INITIAL_BUDGET_ITEMS,
   INITIAL_SPONSORS,
   INITIAL_LOGS,
+  STUDENT_NOTIFICATIONS,
 } from './data/festivalData';
 
 export default function App() {
+  const [portalMode, setPortalMode] = useState('organizer'); // 'organizer' | 'student'
   const [activePage, setActivePage] = useState('overview');
   const [events, setEvents] = useState(INITIAL_EVENTS);
   const [venues, setVenues] = useState(INITIAL_VENUES);
@@ -25,6 +34,13 @@ export default function App() {
   const [budgetItems, setBudgetItems] = useState(INITIAL_BUDGET_ITEMS);
   const [sponsors, setSponsors] = useState(INITIAL_SPONSORS);
   const [logs, setLogs] = useState(INITIAL_LOGS);
+
+  // Student Portal State
+  const [studentUser, setStudentUser] = useState(null);
+  const [studentTab, setStudentTab] = useState('discover');
+  const [selectedEventId, setSelectedEventId] = useState(null);
+  const [registeredIds, setRegisteredIds] = useState(['E03', 'E09']);
+  const [notifications, setNotifications] = useState(STUDENT_NOTIFICATIONS);
 
   const totalAllocated = budgetItems.reduce((acc, b) => acc + b.allocated, 0);
   const totalSpent = budgetItems.reduce((acc, b) => acc + b.spent, 0);
@@ -160,12 +176,88 @@ export default function App() {
     }
   };
 
+  const handleToggleRegister = (eventId) => {
+    setRegisteredIds((prev) =>
+      prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
+    );
+  };
+
+  if (portalMode === 'student') {
+    if (!studentUser) {
+      return (
+        <StudentAuth
+          onLogin={(user) => setStudentUser(user)}
+          onSwitchToOrganizer={() => setPortalMode('organizer')}
+        />
+      );
+    }
+
+    const unreadCount = notifications.filter((n) => n.unread).length;
+    const selectedEvent = events.find((e) => e.id === selectedEventId);
+
+    return (
+      <StudentLayout
+        student={studentUser}
+        activeTab={studentTab}
+        setActiveTab={(tab) => {
+          setStudentTab(tab);
+          setSelectedEventId(null);
+        }}
+        myEventsCount={registeredIds.length}
+        unreadCount={unreadCount}
+        onLogout={() => setStudentUser(null)}
+        onSwitchToOrganizer={() => setPortalMode('organizer')}
+      >
+        {selectedEventId && selectedEvent ? (
+          <StudentEventDetail
+            event={selectedEvent}
+            venue={venues.find((v) => v.id === selectedEvent.venueId)}
+            isRegistered={registeredIds.includes(selectedEvent.id)}
+            onBack={() => setSelectedEventId(null)}
+            onToggleRegister={handleToggleRegister}
+          />
+        ) : studentTab === 'discover' ? (
+          <StudentEvents
+            events={events}
+            venues={venues}
+            registeredIds={registeredIds}
+            onSelectEvent={(id) => setSelectedEventId(id)}
+            onToggleRegister={handleToggleRegister}
+          />
+        ) : studentTab === 'my-events' ? (
+          <StudentMyEvents
+            events={events}
+            venues={venues}
+            registeredIds={registeredIds}
+            onSelectEvent={(id) => setSelectedEventId(id)}
+            onToggleRegister={handleToggleRegister}
+            onBrowse={() => setStudentTab('discover')}
+          />
+        ) : studentTab === 'timetable' ? (
+          <StudentTimetable
+            events={events}
+            venues={venues}
+            onSelectEvent={(id) => setSelectedEventId(id)}
+          />
+        ) : (
+          <StudentNotifications
+            notifications={notifications}
+            onMarkAllRead={() =>
+              setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+            }
+          />
+        )}
+      </StudentLayout>
+    );
+  }
+
   return (
     <Layout
       activePage={activePage}
       setActivePage={setActivePage}
       remainingBudget={remainingBudget}
       activeCrisesCount={activeCrisesCount}
+      onSwitchToStudent={() => setPortalMode('student')}
     >
       {renderPage()}
     </Layout>

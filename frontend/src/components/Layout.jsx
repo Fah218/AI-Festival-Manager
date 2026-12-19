@@ -25,7 +25,14 @@ const NAV_ITEMS = [
   { id: 'logs', label: 'Activity & Log', icon: History },
 ];
 
-export default function Layout({ activePage, setActivePage, children, remainingBudget, activeCrisesCount }) {
+export default function Layout({
+  activePage,
+  setActivePage,
+  children,
+  remainingBudget,
+  activeCrisesCount,
+  onSwitchToStudent,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const formatINR = (num) => `₹${num.toLocaleString('en-IN')}`;
@@ -143,6 +150,9 @@ export default function Layout({ activePage, setActivePage, children, remainingB
             </span>
           </div>
           <div className="flex items-center gap-3">
+            <NeoButton variant="white" size="sm" onClick={onSwitchToStudent}>
+              Student Portal
+            </NeoButton>
             <NeoButton variant="orange" size="sm" onClick={() => setActivePage('crisis')}>
               <AlertTriangle className="w-4 h-4" />
               Report Crisis

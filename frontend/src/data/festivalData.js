@@ -148,3 +148,37 @@ export const PRESET_CRISES = [
     prompt: 'VoltEnergy Drinks withdrew their ₹75,000 sponsorship. Rebalance non-essential event budgets while keeping completed events untouched.',
   },
 ];
+
+export const STUDENT_NOTIFICATIONS = [
+  {
+    id: 'N1',
+    type: 'Rescheduled',
+    eventId: 'E09',
+    title: 'EDM Night: Neon Pulse — Venue & Artist Update',
+    message: 'Moved from Open Air Amphitheatre (V2) to Main Auditorium (V1) due to weather advisory. Backup headliner DJ Nova confirmed.',
+    timestamp: '15 mins ago',
+    unread: true,
+  },
+  {
+    id: 'N2',
+    type: 'Info',
+    eventId: 'E03',
+    title: 'RoboWars: Heavyweight — Doors Open',
+    message: 'Check-in is now open at Robotics Arena (V5). Please carry your student ID card.',
+    timestamp: '1 hour ago',
+    unread: true,
+  },
+  {
+    id: 'N3',
+    type: 'Cancelled',
+    eventId: 'E16',
+    title: 'Digital Illustration Jam — Time Slot Notice',
+    message: 'Please note: Seating is limited to 140 participants on a first-come, first-served basis.',
+    timestamp: '3 hours ago',
+    unread: false,
+  },
+];
+
+export function getEventDescription(ev) {
+  return `Join ${ev.speaker} for "${ev.name}", a flagship ${ev.category.toLowerCase()} session at TechPulse & Culture Fest 2026. Expect hands-on insights, live Q&A, and high-energy campus participation.`;
+}
