@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-cream: #FAF8F2;
+    --bg-paper: #FFFFFF;
+    --ink-black: #111111;
+    --neo-purple: #8B5CF6;
+    --neo-purple-deep: #7C3AED;
+    --neo-yellow: #FFE135;
+    --neo-orange: #FF6B35;
+    --neo-mint: #34D399;
+    --neo-pink: #FF5D8F;
+    --neo-blue: #38BDF8;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-cream);
+    color: var(--ink-black);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+/* Neo-Brutalist Shadows & Borders */
+.neo-card {
+  background-color: #FFFFFF;
+  border: 3px solid #111111;
+  box-shadow: 5px 5px 0px #111111;
+  transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.neo-card-interactive:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0px #111111;
+}
+
+.neo-card-sm {
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.neo-btn {
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+  font-weight: 700;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+  cursor: pointer;
+}
+
+.neo-btn:hover:not(:disabled) {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4.5px 4.5px 0px #111111;
+}
+
+.neo-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.neo-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.neo-input {
+  background-color: #FFFFFF;
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0px #111111;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.neo-input:focus {
+  outline: none;
+  box-shadow: 4px 4px 0px #8B5CF6;
+}
+
+.neo-badge {
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px #111111;
+  font-weight: 700;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF8F2;
+  border-left: 2px solid #111111;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #111111;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8B5CF6;
+}
