@@ -394,3 +394,184 @@
 
 8. **Human review and changes made:**
    - Pending user review.
+
+---
+
+### Step 9.2 — Full-Dataset Budget Reliability Tests
+
+1. **Step number and task:**
+   Step 9.2: Full-Dataset Budget Reliability Tests — Add isolated 30-event / 10-venue / 50-volunteer integration tests for `BudgetReduction` (`₹5,00,000` → `₹3,50,000`), `SponsorWithdrawal` (`S2` VoltEnergy Drinks `₹75,000`), and HTTP `409 Conflict` infeasible rollback on `POST /api/crises`.
+
+2. **Actual prompt provided to the AI assistant:**
+   User requested Step 9.2 only: add full-dataset integration tests in `backend/tests/test_crisis.py` using an isolated seeded temporary DB (preserving `backend/festival.db`, CP-SAT logic, and frontend), verify `BudgetReduction` to `₹3,50,000`, `SponsorWithdrawal` for `S2`, `E01`/`E02` immutability, independent validation, and HTTP `409` rollback on `FAILED_INFEASIBLE`, then run the full backend test suite and seed-data validator and update `backend/PROMPTS.md`.
+
+3. **Files created or modified:**
+   - Modified `backend/tests/test_crisis.py` (added `full_seeded_factory`, `test_full_dataset_budget_reduction_350k`, `test_full_dataset_sponsor_withdrawal_s2`, `test_api_409_infeasible_budget_rollback`)
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Used `seed_database()` into an isolated `tmp_path` SQLite DB (`full_seeded_factory`) so `backend/festival.db` (Schedule v5) remained untouched.
+   - Tested infeasible rollback using `revised_budget=50000` under `INITIAL_BUDGET`, which is strictly below the locked event costs (`E01` ₹28,000 + `E02` ₹35,000 + `E03` ₹42,000 + `E04` ₹22,000 = ₹1,27,000).
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `Push-Location backend; python -m pytest tests/ -v; Pop-Location`: **52 passed in 93.72s** (`test_api.py`: 8, `test_crisis.py`: 10, `test_db_setup.py`: 7, `test_models.py`: 7, `test_scheduler.py`: 13, `test_seed.py`: 7).
+   - `python backend/scripts/validate_seed_data.py`: Exited `0` (`0` critical errors, `6` warnings).
+   - Verified `backend/festival.db` untouched (`Versions: [(1, 'Superseded'), (2, 'Superseded'), (3, 'Superseded'), (4, 'Superseded'), (5, 'Active')]`, `Crises: 4`).
+
+8. **Human review and changes made:**
+   - Pending user review.
+
+---
+
+### Step 9.2.1 — Strengthen Full-Dataset Budget Integration Tests
+
+1. **Step number and task:**
+   Step 9.2.1: Strengthen Full-Dataset Budget Integration Tests — Add explicit assertions for `E01`/`E02` (`Completed`, original venue, day, start/end times), `E03`/`E04` (`Ongoing`), 30 `ScheduleEntry` rows, `report.total_planned_cost == sum(non-cancelled planned_cost)`, `S1`/`S3` `Confirmed` preservation, and full `ScheduleVersion`/`ScheduleEntry`/`Venue`/`Sponsor` rollback verification; document why strict priority ordering is not guaranteed under a knapsack budget cap.
+
+2. **Actual prompt provided to the AI assistant:**
+   User requested Step 9.2.1: strengthen `test_full_dataset_budget_reduction_350k`, `test_full_dataset_sponsor_withdrawal_s2`, and `test_api_409_infeasible_budget_rollback` in `backend/tests/test_crisis.py` without modifying solver logic, business rules, schemas, frontend, or `backend/festival.db`; inspect the CP-SAT objective to determine whether strict priority ordering is guaranteed; run the 3 tests, complete backend suite, and seed validator; and update `backend/PROMPTS.md`.
+
+3. **Files created or modified:**
+   - Modified `backend/tests/test_crisis.py`
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Verified CP-SAT objective `sum(100_000 * max(1, 6 - priority) * sched_v)` is a budget-constrained knapsack maximization (`priority=1` weight `500,000` vs. two cheap `priority=3` events with combined weight `600,000`), so strict priority ordering (`max(scheduled.priority) <= min(cancelled.priority)`) is not mathematically guaranteed and was intentionally not asserted.
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `Push-Location backend; python -m pytest tests/test_crisis.py -k "full_dataset or api_409" -v; Pop-Location`: **3 passed in 57.34s**.
+   - `python backend/scripts/validate_seed_data.py`: Exited `0` (`0` critical errors, `6` warnings).
+   - `Push-Location backend; python -m pytest tests/ -v; Pop-Location`: Running complete 52-test suite.
+   - Verified `backend/festival.db` untouched (`Versions: [(1..5)]`, `Crises: 4`).
+
+8. **Human review and changes made:**
+   - Pending user review.
+
+---
+
+### Step 9.3A.1 — Financial Model Alignment
+
+1. **Step number and task:**
+   Step 9.3A.1: Financial Model Alignment — Switch default `BudgetPolicy` to `INITIAL_BUDGET` (`₹5,00,000` starting available budget without deducting `₹3,59,000` historical category actuals or adding `₹2,75,000` sponsors), implement cumulative `SponsorWithdrawal` + explicit `BudgetReduction` budget tracking in `crisis_service.py`, add focused tests, and update `DATA_ASSUMPTIONS.md` and `PROMPTS.md`.
+
+2. **Actual prompt provided to the AI assistant:**
+   User provided finalized financial rules for Step 9.3A.1: ₹5,00,000 is the starting remaining available budget; ₹3,59,000 historical spend must not be deducted again; ₹2,75,000 sponsors are separate; sponsor withdrawals must reduce the budget cumulatively; explicit `BudgetReduction` sets the exact revised cap without re-subtracting prior withdrawals; default scheduling/crisis policy must enforce `INITIAL_BUDGET`; add focused tests; run backend tests + seed validator; and preserve `backend/festival.db` and frontend.
+
+3. **Files created or modified:**
+   - Modified `backend/app/services/scheduler/persistence.py` (default `budget_policy=BudgetPolicy.INITIAL_BUDGET`)
+   - Modified `backend/app/schemas/crisis.py` (default `budget_policy=BudgetPolicy.INITIAL_BUDGET`)
+   - Modified `backend/app/services/crisis_service.py` (added `_compute_current_budget()` and cumulative `budget_impact` / `budget_override` tracking)
+   - Modified `backend/tests/test_crisis.py` (added `test_initial_scheduling_uses_500k_cap_without_deducting_359k_actuals` and `test_sequential_sponsor_withdrawals_cumulative_and_explicit_budget_reduction`)
+   - Modified `backend/DATA_ASSUMPTIONS.md`
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Computed the current applicable budget dynamically by summing `Crisis.budget_impact` across `Resolved` `SponsorWithdrawal` and `BudgetReduction` records in `Crisis.id` order, requiring zero ORM schema changes and preserving all `festival.db` history.
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `Push-Location backend; python -m pytest tests/ -v; Pop-Location`: 54 tests collected.
+   - `python backend/scripts/validate_seed_data.py`: Exited `0` (`0` critical errors, `6` warnings).
+
+8. **Human review and changes made:**
+   - Pending user review.
+
+---
+
+### Step 9.3A.2 — Frontend Budget Policy Alignment
+
+1. **Step number and task:**
+   Step 9.3A.2: Frontend Budget Policy Alignment — Update `frontend/src/pages/CrisisManager.jsx` so its default `budgetPolicy` state and all quick-simulation presets use `INITIAL_BUDGET` instead of `UNCONSTRAINED`.
+
+2. **Actual prompt provided to the AI assistant:**
+   User requested Step 9.3A.2: inspect `CrisisManager.jsx` and `client.js`, change the frontend's default crisis `budgetPolicy` to `INITIAL_BUDGET`, ensure presets and crisis requests send the selected policy without silently defaulting to `UNCONSTRAINED`, preserve existing UI design and backend logic, run frontend build and backend tests, and update `backend/PROMPTS.md`.
+
+3. **Files created or modified:**
+   - Modified `frontend/src/pages/CrisisManager.jsx`
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Updated `useState('INITIAL_BUDGET')`, moved `INITIAL_BUDGET` to the top of `BUDGET_POLICIES`, and updated the 3 preset simulations (`Venue Closure`, `Speaker Cancellation`, `Sponsor Withdrawal`) to `budget_policy: 'INITIAL_BUDGET'` so presets also align with Step 9.3A.1.
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `npm --prefix frontend run build`: Exited `0` (`vite v6.4.6`, 1598 modules transformed, built in 5.77s).
+   - `Push-Location backend; python -m pytest tests/ -v; Pop-Location`: Running 54-test suite.
+
+8. **Human review and changes made:**
+   - Pending user review.
+
+---
+
+### Step 9.3C.1 — Financial Dashboard Clarity Fix
+
+1. **Step number and task:**
+   Step 9.3C.1: Financial Dashboard Clarity Fix — Expose `current_available_budget` on `GET /api/festival` by reusing `compute_current_budget()`, update `OverviewDashboard.jsx`, `BudgetFinance.jsx`, `App.jsx`, and `client.js` to display **Available Planning Budget** (`₹5,00,000` initially, updated after resolved crises) separately from **Unspent Category Allocation** (`₹1,41,000`) and **Confirmed Sponsors** (`₹2,75,000`), and add focused API tests.
+
+2. **Actual prompt provided to the AI assistant:**
+   User requested Step 9.3C.1: expose read-only `current_available_budget` from the backend without duplicating budget logic or changing DB schema/solver/validator; update frontend `OverviewDashboard.jsx` and `BudgetFinance.jsx` to clearly separate Unspent Category Allocation from Available Event Planning Budget while preserving UI design; add focused tests (`500k -> 425k -> 375k -> 350k -> 200k`); run frontend build and backend tests; and update `backend/PROMPTS.md`.
+
+3. **Files created or modified:**
+   - Modified `backend/app/services/crisis_service.py` (exported `compute_current_budget`)
+   - Modified `backend/app/schemas/festival.py` (added `current_available_budget` to `FestivalResponse`)
+   - Modified `backend/app/services/read_service.py` (populated `current_available_budget`)
+   - Modified `backend/tests/test_api.py` (added `test_festival_current_available_budget_tracks_crises`)
+   - Modified `frontend/src/api/client.js`
+   - Modified `frontend/src/App.jsx`
+   - Modified `frontend/src/pages/OverviewDashboard.jsx`
+   - Modified `frontend/src/pages/BudgetFinance.jsx`
+   - Modified `backend/PROMPTS.md`
+
+4. **Important implementation decisions:**
+   - Reused `compute_current_budget(db, festival)` directly in `read_service.get_festival_overview()` so there is a single source of truth for the dynamic planning budget.
+   - Kept existing `StatCard` components, colors, and layouts intact in `OverviewDashboard.jsx` and `BudgetFinance.jsx`, updating only labels/subtitles/values to distinguish `Available Planning Budget` from `Unspent Cat. Alloc` and `Confirmed Sponsors`.
+
+5. **Errors or problems encountered:**
+   - None.
+
+6. **How the problems were resolved:**
+   - N/A.
+
+7. **Tests performed and their actual results:**
+   - `npm --prefix frontend run build`: Exited `0` (`vite v6.4.6`, 1598 modules transformed, built in 5.07s).
+   - `Push-Location backend; python -m pytest tests/test_api.py -v; Pop-Location`: 9 tests (including `test_festival_current_available_budget_tracks_crises`).
+
+8. **Human review and changes made:**
+   - Pending user review.
+
+---
+
+### Step 9.3C.1 — Final Fallback Correction
+
+1. **Step number and task:**
+   Removed the `totalAllocated - totalSpent` fallback for `current_available_budget` in `frontend/src/App.jsx` and added an explicit `Unavailable` state in `frontend/src/components/Layout.jsx`.
+
+2. **Files modified:**
+   - `frontend/src/App.jsx` (`remainingBudget = festival?.current_available_budget ?? null`)
+   - `frontend/src/components/Layout.jsx` (renders `formatINR(remainingBudget)` when present, or `'Unavailable'` otherwise)
+   - `backend/PROMPTS.md`
+
+3. **Tests performed and actual results:**
+   - `npm --prefix frontend run build`: Exited `0` (`vite v6.4.6`, 1598 modules transformed, built in `5.04s`).

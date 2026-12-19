@@ -23,7 +23,9 @@ export default function OverviewDashboard({
 }) {
   const totalAllocated = budgetItems.reduce((acc, b) => acc + b.allocated, 0);
   const totalSpent = budgetItems.reduce((acc, b) => acc + b.spent, 0);
-  const remainingBudget = totalAllocated - totalSpent;
+  const unspentCategory = totalAllocated - totalSpent;
+  const initialPlanningBudget = festival?.initial_budget ?? totalAllocated;
+  const availablePlanningBudget = festival?.current_available_budget ?? initialPlanningBudget;
 
   const completedCount = events.filter((e) => e.status === 'Completed').length;
   const ongoingCount = events.filter((e) => e.status === 'Ongoing').length;
@@ -75,12 +77,12 @@ export default function OverviewDashboard({
           badgeColor="bg-[#FFE135] text-[#111111]"
         />
         <StatCard
-          title="Remaining Budget"
-          value={formatINR(remainingBudget)}
-          subtitle={`Spent ${formatINR(totalSpent)} of ₹5L`}
+          title="Available Planning Budget"
+          value={formatINR(availablePlanningBudget)}
+          subtitle={`Unspent Cat. Alloc: ${formatINR(unspentCategory)}`}
           icon={Wallet}
           bg="bg-[#34D399]"
-          badgeText={`${totalAllocated > 0 ? Math.round((remainingBudget / totalAllocated) * 100) : 0}% Left`}
+          badgeText={`${initialPlanningBudget > 0 ? Math.round((availablePlanningBudget / initialPlanningBudget) * 100) : 0}% of ₹5L`}
           badgeColor="bg-white text-[#111111]"
         />
         <StatCard

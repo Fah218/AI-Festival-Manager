@@ -2,10 +2,12 @@ import React from 'react';
 import { Wallet, TrendingUp, ShieldCheck } from 'lucide-react';
 import { NeoCard, NeoBadge, StatCard, SectionHeader } from '../components/NeoUI';
 
-export default function BudgetFinance({ budgetItems, sponsors }) {
+export default function BudgetFinance({ festival, budgetItems, sponsors }) {
   const totalAllocated = budgetItems.reduce((acc, b) => acc + b.allocated, 0);
   const totalSpent = budgetItems.reduce((acc, b) => acc + b.spent, 0);
-  const remaining = totalAllocated - totalSpent;
+  const unspentCategory = totalAllocated - totalSpent;
+  const initialPlanningBudget = festival?.initial_budget ?? totalAllocated;
+  const availablePlanningBudget = festival?.current_available_budget ?? initialPlanningBudget;
   const totalSponsors = sponsors
     .filter((s) => s.status === 'Confirmed')
     .reduce((acc, s) => acc + s.contribution, 0);
@@ -16,28 +18,28 @@ export default function BudgetFinance({ budgetItems, sponsors }) {
     <div className="space-y-6">
       <SectionHeader
         title="Budget & Finance"
-        subtitle="Initial ₹5,00,000 (₹5 Lakh) festival budget, category expenses, and sponsor tracking."
+        subtitle="Available event planning budget, historical category spending, and confirmed sponsors."
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
-          title="Total Budget"
-          value={formatINR(totalAllocated)}
-          subtitle="Initial ₹5 Lakh Cap"
+          title="Available Planning Budget"
+          value={formatINR(availablePlanningBudget)}
+          subtitle={`Initial Budget: ${formatINR(initialPlanningBudget)}`}
           icon={Wallet}
           bg="bg-[#FFE135]"
         />
         <StatCard
-          title="Total Spent"
+          title="Historical Actual Spent"
           value={formatINR(totalSpent)}
-          subtitle={`${Math.round((totalSpent / totalAllocated) * 100)}% Utilized`}
+          subtitle={`Unspent Cat. Alloc: ${formatINR(unspentCategory)}`}
           icon={TrendingUp}
           bg="bg-[#8B5CF6] text-white"
         />
         <StatCard
           title="Confirmed Sponsors"
           value={formatINR(totalSponsors)}
-          subtitle={`Remaining Pool: ${formatINR(remaining)}`}
+          subtitle="Recorded Separately"
           icon={ShieldCheck}
           bg="bg-[#34D399]"
         />

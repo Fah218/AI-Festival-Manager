@@ -23,6 +23,7 @@ class FestivalResponse(BaseModel):
     end_date: date
     total_attendees: int
     initial_budget: Decimal
+    current_available_budget: Decimal
     currency: str
     venue_count: int
     event_count: int

@@ -195,7 +195,7 @@ def test_sponsor_withdrawal_and_budget_reduction_350k(synth_factory) -> None:
         assert r2.validation_passed is True
         assert r2.previous_version_number == 2
         assert r2.new_version_number == 3
-        assert r2.previous_budget_limit == Decimal("500000.00")
+        assert r2.previous_budget_limit == Decimal("425000.00")
         assert r2.revised_budget_limit == Decimal("350000.00")
         assert r2.total_planned_cost <= Decimal("350000.00")
         # E01 (100k) + E03 (120k) = 220k; E05 (150k) + E09 (180k) cannot both fit -> at least 1 cancelled
@@ -358,3 +358,281 @@ def test_sequential_crisis_does_not_repeat_previous_cancellations(synth_factory)
             )
         ).all()
         assert dup_logs == []
+
+
+@pytest.fixture()
+def full_seeded_factory(tmp_path: Path):
+    """Isolated temporary SQLite DB seeded with all 30 events, 10 venues, 50 volunteers, and finances."""
+    db_path = tmp_path / "full_seeded_crisis.db"
+    eng = create_db_engine(f"sqlite:///{db_path.as_posix()}")
+    init_db(eng)
+    fac = create_session_factory(eng)
+    with get_session(fac) as s:
+        seed_database(s)
+    try:
+        yield fac
+    finally:
+        eng.dispose()
+
+
+def test_full_dataset_budget_reduction_350k(full_seeded_factory) -> None:
+    """30-event BudgetReduction from ₹5,00,000 to ₹3,50,000 enforces cap and preserves E01-E04."""
+    with get_session(full_seeded_factory) as s:
+        report = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="BudgetReduction",
+                description="Full-dataset 30% budget reduction to ₹3,50,000",
+                revised_budget=Decimal("350000.00"),
+                budget_policy=BudgetPolicy.INITIAL_BUDGET,
+            ),
+        )
+        assert report.overall_status == "RESOLVED"
+        assert report.validation_passed is True
+        assert report.previous_version_number == 1
+        assert report.new_version_number == 2
+        assert report.previous_budget_limit == Decimal("500000.00")
+        assert report.revised_budget_limit == Decimal("350000.00")
+        assert report.total_planned_cost <= Decimal("350000.00")
+        assert len(report.events_cancelled) > 0  # ₹7,52,500 cannot all fit in ₹3,50,000
+
+        v2_entries = {
+            e.event_id: e
+            for e in s.scalars(
+                select(ScheduleEntry)
+                .join(ScheduleVersion, ScheduleEntry.schedule_version_id == ScheduleVersion.id)
+                .where(ScheduleVersion.version_number == 2)
+            ).all()
+        }
+        assert len(v2_entries) == 30
+
+        # Completed events E01 & E02 remain strictly unchanged
+        assert v2_entries["E01"].status == "Completed"
+        assert v2_entries["E01"].venue_id == "V1"
+        assert v2_entries["E01"].day_number == 1
+        assert v2_entries["E01"].start_time == time(9, 30)
+        assert v2_entries["E01"].end_time == time(11, 0)
+
+        assert v2_entries["E02"].status == "Completed"
+        assert v2_entries["E02"].venue_id == "V3"
+        assert v2_entries["E02"].day_number == 1
+        assert v2_entries["E02"].start_time == time(10, 30)
+        assert v2_entries["E02"].end_time == time(12, 30)
+
+        # Ongoing events E03 & E04 remain Ongoing
+        assert v2_entries["E03"].status == "Ongoing"
+        assert v2_entries["E04"].status == "Ongoing"
+
+        # Cross-check report.total_planned_cost against non-cancelled ScheduleEntry planned_cost sum
+        db_planned_sum = sum(
+            (e.planned_cost for e in v2_entries.values() if e.status != "Cancelled"),
+            Decimal("0.00"),
+        )
+        assert report.total_planned_cost == db_planned_sum
+
+
+def test_full_dataset_sponsor_withdrawal_s2(full_seeded_factory) -> None:
+    """30-event SponsorWithdrawal for S2 (₹75,000) updates sponsor, ledger, and enforces ₹4,25,000 cap."""
+    with get_session(full_seeded_factory) as s:
+        report = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="SponsorWithdrawal",
+                description="VoltEnergy Drinks (S2) withdrew ₹75,000",
+                affected_sponsor_id="S2",
+                budget_policy=BudgetPolicy.INITIAL_BUDGET,
+            ),
+        )
+        assert report.overall_status == "RESOLVED"
+        assert report.validation_passed is True
+        assert report.new_version_number == 2
+        assert report.previous_budget_limit == Decimal("500000.00")
+        assert report.revised_budget_limit == Decimal("425000.00")
+        assert report.total_planned_cost <= Decimal("425000.00")
+
+        s1 = s.get(Sponsor, "S1")
+        s2 = s.get(Sponsor, "S2")
+        s3 = s.get(Sponsor, "S3")
+        assert s1 is not None and s1.status == "Confirmed"
+        assert s2 is not None and s2.status == "Withdrawn"
+        assert s3 is not None and s3.status == "Confirmed"
+
+        tx = s.scalar(
+            select(FinancialTransaction).where(
+                FinancialTransaction.sponsor_id == "S2",
+                FinancialTransaction.transaction_type == "Withdrawal",
+            )
+        )
+        assert tx is not None and tx.amount == Decimal("75000.00")
+
+        v2_entries = {
+            e.event_id: e
+            for e in s.scalars(
+                select(ScheduleEntry)
+                .join(ScheduleVersion, ScheduleEntry.schedule_version_id == ScheduleVersion.id)
+                .where(ScheduleVersion.version_number == 2)
+            ).all()
+        }
+        assert v2_entries["E01"].status == "Completed"
+        assert v2_entries["E01"].venue_id == "V1"
+        assert v2_entries["E01"].day_number == 1
+        assert v2_entries["E01"].start_time == time(9, 30)
+        assert v2_entries["E01"].end_time == time(11, 0)
+
+        assert v2_entries["E02"].status == "Completed"
+        assert v2_entries["E02"].venue_id == "V3"
+        assert v2_entries["E02"].day_number == 1
+        assert v2_entries["E02"].start_time == time(10, 30)
+        assert v2_entries["E02"].end_time == time(12, 30)
+
+        assert v2_entries["E03"].status == "Ongoing"
+        assert v2_entries["E04"].status == "Ongoing"
+
+
+def test_api_409_infeasible_budget_rollback(full_seeded_factory) -> None:
+    """POST /api/crises returns 409 and rolls back DB completely when budget < locked event costs."""
+    def override_get_db():
+        with get_session(full_seeded_factory) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            # Locked events E01 (28k) + E02 (35k) + E03 (42k) + E04 (22k) = 127k > 50k -> INFEASIBLE
+            res = client.post(
+                "/api/crises",
+                json={
+                    "crisis_type": "BudgetReduction",
+                    "description": "Impossible ₹50,000 budget cap",
+                    "revised_budget": 50000,
+                    "budget_policy": "INITIAL_BUDGET",
+                },
+            )
+            assert res.status_code == 409
+            body = res.json()
+            assert body["overall_status"] == "FAILED_INFEASIBLE"
+            assert body["validation_passed"] is False
+            assert body["new_version_number"] is None
+    finally:
+        app.dependency_overrides.clear()
+
+    with get_session(full_seeded_factory) as verify_s:
+        versions = verify_s.scalars(select(ScheduleVersion)).all()
+        assert len(versions) == 1
+        assert versions[0].version_number == 1
+        assert versions[0].status == "Active"
+        assert verify_s.scalar(select(func.count(ScheduleEntry.id))) == 30
+        assert verify_s.scalar(select(func.count(Crisis.id))) == 0
+        assert verify_s.scalar(select(func.count(FinancialTransaction.id))) == 39
+
+        venues = verify_s.scalars(select(Venue)).all()
+        assert len(venues) == 10
+        assert all(v.status == "Open" for v in venues)
+
+        sponsors = verify_s.scalars(select(Sponsor)).all()
+        assert len(sponsors) == 3
+        assert all(sp.status == "Confirmed" for sp in sponsors)
+
+
+def test_initial_scheduling_uses_500k_cap_without_deducting_359k_actuals(full_seeded_factory) -> None:
+    """Default initial scheduling enforces ₹5,00,000 cap without deducting ₹3,59,000 actuals."""
+    from app.services.scheduler import SolverStatus, generate_and_persist_schedule
+
+    with get_session(full_seeded_factory) as s:
+        res, v2 = generate_and_persist_schedule(s, time_limit_seconds=30.0)
+        assert res.status in {SolverStatus.OPTIMAL, SolverStatus.FEASIBLE}
+        assert res.validation is not None and res.validation.is_valid
+        assert v2 is not None and v2.version_number == 2
+        assert res.total_planned_cost <= Decimal("500000.00")
+        assert res.total_planned_cost > Decimal("141000.00")  # Must NOT deduct ₹3,59,000
+        assert len(res.unassigned_events) > 0  # ₹7,52,500 cannot all fit in ₹5,00,000
+
+        v2_entries = {
+            e.event_id: e
+            for e in s.scalars(
+                select(ScheduleEntry).where(ScheduleEntry.schedule_version_id == v2.id)
+            ).all()
+        }
+        assert v2_entries["E01"].status == "Completed"
+        assert v2_entries["E02"].status == "Completed"
+        assert v2_entries["E03"].status == "Ongoing"
+        assert v2_entries["E04"].status == "Ongoing"
+
+
+def test_sequential_sponsor_withdrawals_cumulative_and_explicit_budget_reduction(
+    full_seeded_factory,
+) -> None:
+    """Verify cumulative sponsor withdrawals (500k->425k->375k), explicit cut (350k), and post-cut withdrawal (200k)."""
+    # 1. S2 withdraws ₹75,000 -> 500,000 -> 425,000
+    with get_session(full_seeded_factory) as s:
+        r1 = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="SponsorWithdrawal",
+                description="S2 withdrew ₹75,000",
+                affected_sponsor_id="S2",
+            ),
+        )
+        assert r1.overall_status == "RESOLVED"
+        assert r1.previous_budget_limit == Decimal("500000.00")
+        assert r1.revised_budget_limit == Decimal("425000.00")
+        assert r1.total_planned_cost <= Decimal("425000.00")
+
+    # 2. S3 withdraws ₹50,000 -> 425,000 -> 375,000 (cumulative!)
+    with get_session(full_seeded_factory) as s:
+        r2 = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="SponsorWithdrawal",
+                description="S3 withdrew ₹50,000",
+                affected_sponsor_id="S3",
+            ),
+        )
+        assert r2.overall_status == "RESOLVED"
+        assert r2.previous_budget_limit == Decimal("425000.00")
+        assert r2.revised_budget_limit == Decimal("375000.00")
+        assert r2.total_planned_cost <= Decimal("375000.00")
+
+    # 3. Explicit BudgetReduction to ₹3,50,000 sets exact cap (does not re-subtract S2/S3)
+    with get_session(full_seeded_factory) as s:
+        r3 = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="BudgetReduction",
+                description="Explicit budget reduction to ₹3,50,000",
+                revised_budget=Decimal("350000.00"),
+            ),
+        )
+        assert r3.overall_status == "RESOLVED"
+        assert r3.previous_budget_limit == Decimal("375000.00")
+        assert r3.revised_budget_limit == Decimal("350000.00")
+        assert r3.total_planned_cost <= Decimal("350000.00")
+
+    # 4. S1 withdraws ₹1,50,000 after explicit reduction -> 350,000 -> 200,000
+    with get_session(full_seeded_factory) as s:
+        r4 = process_crisis(
+            s,
+            CrisisCreateRequest(
+                crisis_type="SponsorWithdrawal",
+                description="S1 withdrew ₹1,50,000",
+                affected_sponsor_id="S1",
+            ),
+        )
+        assert r4.overall_status == "RESOLVED"
+        assert r4.validation_passed is True
+        assert r4.previous_budget_limit == Decimal("350000.00")
+        assert r4.revised_budget_limit == Decimal("200000.00")
+        assert r4.total_planned_cost <= Decimal("200000.00")
+
+        v5_entries = {
+            e.event_id: e
+            for e in s.scalars(
+                select(ScheduleEntry)
+                .join(ScheduleVersion, ScheduleEntry.schedule_version_id == ScheduleVersion.id)
+                .where(ScheduleVersion.version_number == 5)
+            ).all()
+        }
+        assert v5_entries["E01"].status == "Completed"
+        assert v5_entries["E02"].status == "Completed"
+        assert v5_entries["E03"].status == "Ongoing"
+        assert v5_entries["E04"].status == "Ongoing"

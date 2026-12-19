@@ -25,7 +25,7 @@ class CrisisCreateRequest(BaseModel):
     affected_venue_ids: list[str] = Field(default_factory=list)
     affected_sponsor_id: str | None = None
     revised_budget: Decimal | None = Field(default=None, ge=0)
-    budget_policy: BudgetPolicy = BudgetPolicy.UNCONSTRAINED
+    budget_policy: BudgetPolicy = BudgetPolicy.INITIAL_BUDGET
 
 
 class MovedEventImpact(BaseModel):

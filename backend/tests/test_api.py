@@ -100,6 +100,7 @@ def test_festival_endpoint(api_client) -> None:
     assert data["id"] == "FEST-2026"
     assert data["name"] == "TECHPULSE & CULTURE FEST 2026"
     assert float(data["initial_budget"]) == 500000.0
+    assert float(data["current_available_budget"]) == 500000.0
     assert data["total_attendees"] == 5000
     assert data["event_count"] == 30
     assert data["venue_count"] == 10
@@ -176,3 +177,41 @@ def test_budget_and_sponsors_endpoints(api_client) -> None:
     sponsors = sponsors_res.json()
     assert len(sponsors) == 3
     assert sum(float(s["contribution"]) for s in sponsors) == 275000.0
+
+
+def test_festival_current_available_budget_tracks_crises(api_client) -> None:
+    client, _ = api_client
+    # 1. Initial available budget is 500,000 (359,000 actuals not deducted; 275,000 sponsors not added)
+    assert float(client.get("/api/festival").json()["current_available_budget"]) == 500000.0
+
+    # 2. S2 withdraws 75,000 -> 425,000
+    r1 = client.post(
+        "/api/crises",
+        json={"crisis_type": "SponsorWithdrawal", "description": "S2 withdrew", "affected_sponsor_id": "S2"},
+    )
+    assert r1.status_code == 200
+    assert float(client.get("/api/festival").json()["current_available_budget"]) == 425000.0
+
+    # 3. S3 withdraws 50,000 -> 375,000
+    r2 = client.post(
+        "/api/crises",
+        json={"crisis_type": "SponsorWithdrawal", "description": "S3 withdrew", "affected_sponsor_id": "S3"},
+    )
+    assert r2.status_code == 200
+    assert float(client.get("/api/festival").json()["current_available_budget"]) == 375000.0
+
+    # 4. Explicit BudgetReduction -> 350,000
+    r3 = client.post(
+        "/api/crises",
+        json={"crisis_type": "BudgetReduction", "description": "Cut to 3.5L", "revised_budget": 350000},
+    )
+    assert r3.status_code == 200
+    assert float(client.get("/api/festival").json()["current_available_budget"]) == 350000.0
+
+    # 5. S1 withdraws 150,000 -> 200,000
+    r4 = client.post(
+        "/api/crises",
+        json={"crisis_type": "SponsorWithdrawal", "description": "S1 withdrew", "affected_sponsor_id": "S1"},
+    )
+    assert r4.status_code == 200
+    assert float(client.get("/api/festival").json()["current_available_budget"]) == 200000.0

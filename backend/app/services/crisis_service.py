@@ -45,6 +45,23 @@ def _fmt_min(m: int | None) -> str | None:
     return f"{m // 60:02d}:{m % 60:02d}"
 
 
+def compute_current_budget(session: Session, festival: Festival) -> Decimal:
+    """Compute current available budget from initial_budget and resolved financial crises."""
+    current = festival.initial_budget
+    resolved_financial = session.scalars(
+        select(Crisis)
+        .where(
+            Crisis.festival_id == festival.id,
+            Crisis.status == "Resolved",
+            Crisis.crisis_type.in_(("SponsorWithdrawal", "BudgetReduction")),
+        )
+        .order_by(Crisis.id.asc())
+    ).all()
+    for c in resolved_financial:
+        current = max(Decimal("0.00"), current + c.budget_impact)
+    return current
+
+
 def process_crisis(
     session: Session,
     request: CrisisCreateRequest,
@@ -76,11 +93,12 @@ def process_crisis(
         ).all()
     }
 
+    current_budget = compute_current_budget(session, festival)
     budget_impact = Decimal("0.00")
     effective_policy = request.budget_policy
     previous_budget_limit: Decimal | None = None
     revised_budget_limit: Decimal | None = None
-    budget_override: Decimal | None = None
+    budget_override: Decimal | None = current_budget
 
     # Validate & apply crisis-specific state changes inside the transaction
     if request.crisis_type == "SpeakerCancellation":
@@ -117,7 +135,6 @@ def process_crisis(
         if sponsor_obj.status == "Withdrawn":
             raise CrisisValidationError(f"Sponsor '{sponsor_obj.id}' is already withdrawn.")
         sponsor_obj.status = "Withdrawn"
-        budget_impact = -sponsor_obj.contribution
         session.add(
             FinancialTransaction(
                 festival_id=festival.id,
@@ -128,21 +145,20 @@ def process_crisis(
                 description=f"Sponsor withdrawal: {sponsor_obj.name} ({request.description})",
             )
         )
+        previous_budget_limit = current_budget
         if request.revised_budget is not None:
-            previous_budget_limit = festival.initial_budget
             revised_budget_limit = request.revised_budget
-            budget_override = request.revised_budget
             if effective_policy == BudgetPolicy.UNCONSTRAINED:
                 effective_policy = BudgetPolicy.INITIAL_BUDGET
-        elif effective_policy == BudgetPolicy.INITIAL_BUDGET:
-            previous_budget_limit = festival.initial_budget
-            revised_budget_limit = max(Decimal("0.00"), festival.initial_budget - sponsor_obj.contribution)
-            budget_override = revised_budget_limit
+        else:
+            revised_budget_limit = max(Decimal("0.00"), current_budget - sponsor_obj.contribution)
+        budget_impact = revised_budget_limit - previous_budget_limit
+        budget_override = revised_budget_limit
 
     elif request.crisis_type == "BudgetReduction":
         if request.revised_budget is None:
             raise CrisisValidationError("BudgetReduction requires 'revised_budget'.")
-        previous_budget_limit = festival.initial_budget
+        previous_budget_limit = current_budget
         revised_budget_limit = request.revised_budget
         budget_impact = revised_budget_limit - previous_budget_limit
         budget_override = revised_budget_limit

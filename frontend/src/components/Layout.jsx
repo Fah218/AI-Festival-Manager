@@ -124,8 +124,12 @@ export default function Layout({
               </span>
             </div>
             <div className="mt-2 pt-2 border-t border-[#111111]/15 flex items-center justify-between text-xs">
-              <span className="font-semibold">Remaining Budget</span>
-              <span className="font-mono-num font-bold text-[#7C3AED]">{formatINR(remainingBudget)}</span>
+              <span className="font-semibold">Planning Budget</span>
+              <span className="font-mono-num font-bold text-[#7C3AED]">
+                {remainingBudget !== null && remainingBudget !== undefined
+                  ? formatINR(remainingBudget)
+                  : 'Unavailable'}
+              </span>
             </div>
           </div>
         </div>

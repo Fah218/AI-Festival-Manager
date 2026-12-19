@@ -113,3 +113,13 @@ The following fields are absent from the original frontend data and will be need
 1. **Ongoing Event Relocation Policy:** `Completed` events (`E01`, `E02`) remain strictly immutable under all crises. `Ongoing` events (`E03`, `E04`) remain locked to their current venue/slot by default, **except** when a `VenueClosure` crisis marks their assigned venue non-`Open` — in which case they are unlocked for relocation to a valid `Open` venue (or cancelled if infeasible).
 2. **Sequential Crisis Baseline:** Every crisis is evaluated against the latest `Active` `ScheduleVersion` (never overwriting prior versions); any `Cancelled` event from an earlier crisis remains `Cancelled` in subsequent crises.
 3. **Budget & Sponsor Crisis Accounting:** `BudgetReduction` enforces `revised_budget` via `BudgetPolicy.INITIAL_BUDGET` without modifying `Festival.initial_budget` or `Event.original_budget`. `SponsorWithdrawal` records a `Withdrawal` `FinancialTransaction` and only reduces the solver budget cap when `budget_policy` is explicitly non-`UNCONSTRAINED` or `revised_budget` is supplied.
+
+---
+
+## 6. Step 9.3A.1 — Approved Financial Accounting Model (Resolved)
+1. **Starting Available Budget (`₹5,00,000`):** `Festival.initial_budget` (`₹5,00,000`) is the active starting available scheduling budget. Both `generate_and_persist_schedule()` and `CrisisCreateRequest` now default to `BudgetPolicy.INITIAL_BUDGET`.
+2. **Historical Actual Spending (`₹3,59,000`):** The 6 `Actual` `Expense` transactions (`B1`–`B6`) are preserved separately as historical category spend and are **never** deducted from the `₹5,00,000` scheduling budget.
+3. **Sponsor Contributions (`₹2,75,000`):** Recorded separately in `sponsors` and `SponsorFunding` transactions and **not** automatically added to `₹5,00,000`.
+4. **Cumulative Sponsor Withdrawals & Explicit `BudgetReduction`:**
+   - `crisis_service._compute_current_budget()` computes the live cap from `festival.initial_budget` plus all prior `Resolved` `SponsorWithdrawal` and `BudgetReduction` `budget_impact` deltas in chronological order.
+   - A `SponsorWithdrawal` reduces the *current* cap cumulatively (`budget_impact = revised - current`), and an explicit `BudgetReduction` sets the exact `revised_budget` (`budget_impact = revised_budget - current`) without re-subtracting earlier withdrawals.

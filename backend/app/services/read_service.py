@@ -16,6 +16,7 @@ from app.models import (
     Volunteer,
 )
 from app.schemas import EventResponse, FestivalResponse
+from app.services.crisis_service import compute_current_budget
 
 
 def get_festival_overview(db: Session) -> FestivalResponse | None:
@@ -42,6 +43,7 @@ def get_festival_overview(db: Session) -> FestivalResponse | None:
         end_date=festival.end_date,
         total_attendees=festival.total_attendees,
         initial_budget=festival.initial_budget,
+        current_available_budget=compute_current_budget(db, festival),
         currency=festival.currency,
         venue_count=venue_count,
         event_count=event_count,

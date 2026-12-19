@@ -64,9 +64,7 @@ export default function App() {
     loadFestivalData();
   }, [loadFestivalData]);
 
-  const totalAllocated = budgetItems.reduce((acc, b) => acc + b.allocated, 0);
-  const totalSpent = budgetItems.reduce((acc, b) => acc + b.spent, 0);
-  const remainingBudget = totalAllocated - totalSpent;
+  const remainingBudget = festival?.current_available_budget ?? null;
   const activeCrisesCount = crises.length;
 
   const handleUpdateEventStatus = (eventId) => {
@@ -160,7 +158,7 @@ export default function App() {
       case 'volunteers':
         return <VolunteerManagement volunteers={volunteers} />;
       case 'budget':
-        return <BudgetFinance budgetItems={budgetItems} sponsors={sponsors} />;
+        return <BudgetFinance festival={festival} budgetItems={budgetItems} sponsors={sponsors} />;
       case 'crisis':
         return (
           <CrisisManager

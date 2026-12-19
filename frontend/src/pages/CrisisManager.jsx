@@ -10,9 +10,9 @@ const CRISIS_TYPES = [
 ];
 
 const BUDGET_POLICIES = [
-  { value: 'UNCONSTRAINED', label: 'Unconstrained (Report Cost Only)' },
   { value: 'INITIAL_BUDGET', label: 'Initial / Revised Budget Cap' },
   { value: 'COMBINED_WITH_CONFIRMED_SPONSORS', label: 'Initial + Confirmed Sponsors' },
+  { value: 'UNCONSTRAINED', label: 'Unconstrained (Report Cost Only)' },
 ];
 
 export default function CrisisManager({
@@ -28,7 +28,7 @@ export default function CrisisManager({
   const [affectedVenueIds, setAffectedVenueIds] = useState(['V2']);
   const [affectedSponsorId, setAffectedSponsorId] = useState('S2');
   const [revisedBudget, setRevisedBudget] = useState('350000');
-  const [budgetPolicy, setBudgetPolicy] = useState('UNCONSTRAINED');
+  const [budgetPolicy, setBudgetPolicy] = useState('INITIAL_BUDGET');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -116,21 +116,21 @@ export default function CrisisManager({
       crisis_type: 'VenueClosure',
       description: 'Heavy rain alert! Close Open Air Amphitheatre (V2) and relocate affected events.',
       affected_venue_ids: ['V2'],
-      budget_policy: 'UNCONSTRAINED',
+      budget_policy: 'INITIAL_BUDGET',
     },
     {
       label: 'Speaker Cancellation (E09)',
       crisis_type: 'SpeakerCancellation',
       description: 'DJ Zephyr cancelled last minute due to flight delay.',
       affected_event_id: 'E09',
-      budget_policy: 'UNCONSTRAINED',
+      budget_policy: 'INITIAL_BUDGET',
     },
     {
       label: 'Sponsor Withdrawal (S2)',
       crisis_type: 'SponsorWithdrawal',
       description: 'VoltEnergy Drinks withdrew their ₹75,000 sponsorship.',
       affected_sponsor_id: 'S2',
-      budget_policy: 'UNCONSTRAINED',
+      budget_policy: 'INITIAL_BUDGET',
     },
     {
       label: '30% Budget Cut (₹3.5L)',

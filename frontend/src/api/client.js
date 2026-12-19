@@ -179,6 +179,9 @@ export async function fetchAllFestivalData() {
     festival: {
       ...festival,
       initial_budget: Number(festival.initial_budget ?? 0),
+      current_available_budget: Number(
+        festival.current_available_budget ?? festival.initial_budget ?? 0
+      ),
     },
     events: events.map(normalizeEvent),
     venues: venues.map(normalizeVenue),

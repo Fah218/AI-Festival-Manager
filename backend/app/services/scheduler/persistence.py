@@ -47,7 +47,7 @@ def load_problem_from_db(
     session: Session,
     *,
     festival_id: str | None = None,
-    budget_policy: BudgetPolicy = BudgetPolicy.UNCONSTRAINED,
+    budget_policy: BudgetPolicy = BudgetPolicy.INITIAL_BUDGET,
     budget_override: Decimal | None = None,
 ) -> SchedulingProblem:
     """Load festival, venues, events, volunteers, and baseline locks from SQLite."""
@@ -279,7 +279,7 @@ def generate_and_persist_schedule(
     session: Session,
     *,
     festival_id: str | None = None,
-    budget_policy: BudgetPolicy = BudgetPolicy.UNCONSTRAINED,
+    budget_policy: BudgetPolicy = BudgetPolicy.INITIAL_BUDGET,
     time_limit_seconds: float = 30.0,
 ) -> tuple[ScheduleResult, ScheduleVersion | None]:
     """Load problem from DB, run CP-SAT solver + validator, and persist on success."""
