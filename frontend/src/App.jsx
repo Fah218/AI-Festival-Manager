@@ -15,12 +15,25 @@ import StudentEventDetail from './pages/student/StudentEventDetail';
 import StudentMyEvents from './pages/student/StudentMyEvents';
 import StudentTimetable from './pages/student/StudentTimetable';
 import StudentNotifications from './pages/student/StudentNotifications';
+<<<<<<< HEAD
 import { NeoButton, NeoCard } from './components/NeoUI';
 import { fetchAllFestivalData, submitCrisisRequest } from './api/client';
 import { STUDENT_NOTIFICATIONS } from './data/festivalData';
+=======
+import HomePage from './pages/HomePage';
+import {
+  INITIAL_EVENTS,
+  INITIAL_VENUES,
+  INITIAL_VOLUNTEERS,
+  INITIAL_BUDGET_ITEMS,
+  INITIAL_SPONSORS,
+  INITIAL_LOGS,
+  STUDENT_NOTIFICATIONS,
+} from './data/festivalData';
+>>>>>>> 2920aef (Making the Home page and routes for student and organizer dash)
 
 export default function App() {
-  const [portalMode, setPortalMode] = useState('organizer'); // 'organizer' | 'student'
+  const [portalMode, setPortalMode] = useState('home'); // 'home' | 'organizer' | 'student'
   const [activePage, setActivePage] = useState('overview');
   const [festival, setFestival] = useState(null);
   const [events, setEvents] = useState([]);
@@ -188,6 +201,15 @@ export default function App() {
       prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
     );
   };
+
+  if (portalMode === 'home') {
+    return (
+      <HomePage
+        onOpenOrganizer={() => setPortalMode('organizer')}
+        onOpenStudent={() => setPortalMode('student')}
+      />
+    );
+  }
 
   if (portalMode === 'student') {
     if (!studentUser) {

@@ -77,3 +77,46 @@ Build a separate, student-facing event discovery and registration portal in `fro
 ### Key Design & Technical Decisions
 - Kept Student Portal components and layout separate from Organizer Dashboard while sharing `INITIAL_EVENTS` and `INITIAL_VENUES` state so organizer updates reflect in the student view.
 - All authentication and seat registrations are mock client-side state only.
+
+---
+
+## Stage 4: Main Home Page (`/`) & Portal Connection
+
+### Objective
+Build a Neo-Brutalist landing page (`/`) that connects both the Organizer Dashboard and the Student Portal while preserving all existing functionality.
+
+### Prompt / Instructions Used
+> *"Build the Main Home Page & Connect Both Portals... Create an attractive, premium Neo-Brutalist landing page using our purple, yellow, orange and off-white theme. Include: Bold hero section..., Two prominent navigation cards/buttons: Organizer View and Student Events, Animated event cards, floating icons, colorful decorative elements and short festival quotes, Smooth scrolling, hover effects, card-flipping animations and scroll-triggered animations, A clean header with logo/navigation and a well-designed footer... Clicking Organizer View opens the existing Organizer Dashboard. Clicking Student Events opens the existing Student Portal. Students should see the existing login/signup UI before accessing their dashboard."*
+
+### Work Completed
+- **Animations & 3D Flip Cards:** Added `floatSlow`, `floatReverse`, `.flip-card` 3D hover-flip styles, and `.reveal-section` scroll-triggered transitions to `frontend/src/index.css`.
+- **Main Home Page:** Created `frontend/src/pages/HomePage.jsx` with sticky header, hero section with floating icons, **Organizer View** & **Student Events** portal cards, 6 interactive 3D-flipping featured event cards, festival quotes, and footer.
+- **Routing & Connection:** Updated `frontend/src/App.jsx` so `portalMode` defaults to `'home'`, routing **Organizer View** to `Layout` and **Student Events** to `StudentAuth` -> `StudentLayout`.
+- **Verification:** Ran `npm run build` in `frontend/` — succeeded with 0 errors.
+
+### Key Design & Technical Decisions
+- Preserved both existing portals untouched and reused `NeoCard`, `NeoButton`, `NeoBadge`, and `festivalData.js`.
+- Used IntersectionObserver for lightweight scroll-triggered reveal animations without external animation libraries.
+
+---
+
+## Stage 5: Interactive Home Page Storytelling Enhancement
+
+### Objective
+Upgrade the Main Home Page (`/`) into an interactive Neo-Brutalist storytelling experience with a light cream hero, prominent Festival Command statement, animated counters, AI Agent workflow, alternating scroll reveals, and horizontally scrolling event cards.
+
+### Prompt / Instructions Used
+> *"Expand the existing home page into a visually rich, professional Neo-Brutalist experience... Make this statement a prominent, highly visible hero element: '30 events, 10 venues, 50 volunteers, and 5,000 students — orchestrated with zero guesswork.' — Festival Command... Create a continuous storytelling section where scrolling reveals animated icons that evolve into information cards on alternating left and right sides... Show festival statistics through expanding cards and animated counters. Add horizontally scrolling event cards... Introduce an AI Agent visual... also below header there is yellow back remove it and apply some light color like cream color type."*
+
+### Work Completed
+- **CSS Animations:** Added `marqueeScroll`, `dashFlow` SVG connector animation, and `reveal-left` / `reveal-right` scroll transitions in `frontend/src/index.css`.
+- **Enhanced Home Page (`frontend/src/pages/HomePage.jsx`):**
+  - Replaced the yellow hero background with light cream (`#FAF8F2`) and featured the Festival Command quote prominently.
+  - Added `AnimatedCounter` cards for 5,000 Students, 30 Events, 10 Venues, and 50 Volunteers.
+  - Built an interactive 4-step AI Agent workflow (`Analysing Crisis → Checking Resources → Adjusting Schedules → Applying Approved Changes`) with animated dashed SVG connectors.
+  - Added alternating left/right scroll-triggered storytelling cards for Event Planning, Resource Allocation, and AI Crisis Management.
+  - Added a horizontally scrolling event marquee with hover-pause alongside the 3D-flipping event cards.
+- **Verification:** Ran `npm run build` in `frontend/` — succeeded with 0 errors.
+
+### Key Design & Technical Decisions
+- Preserved all existing Organizer Dashboard and Student Portal routes and components without modification.
