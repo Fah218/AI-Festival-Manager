@@ -1,0 +1,50 @@
+{
+  "scenarioId": "DEMO-WORKSHOP-200",
+  "name": "Workshop Venue Closure & Capacity Reassignment Demo",
+  "description": "Isolated hackathon demo scenario for a 200-attendee workshop requiring venue reassignment between candidate venues of capacity 120 (infeasible) and 220 (feasible). Does not modify original festival records.",
+  "source": "Synthetic demo scenario (separate from frontend/src/data/festivalData.js)",
+  "workshopEvent": {
+    "id": "DEMO-E01",
+    "name": "Applied AI Systems Workshop (Demo)",
+    "category": "Workshop",
+    "originalVenueId": "DEMO-V0",
+    "timeSlot": "Day 2 • 11:00 AM",
+    "durationMinutes": 120,
+    "status": "Scheduled",
+    "speaker": "Demo Speaker",
+    "budget": 15000,
+    "expectedAttendees": 200,
+    "volunteersCount": 3
+  },
+  "candidateVenues": [
+    {
+      "id": "DEMO-V0",
+      "name": "Original Workshop Hall (Closed for Demo)",
+      "type": "Indoor",
+      "capacity": 240,
+      "status": "Closed",
+      "floor": "Block B",
+      "facilities": ["Projector", "High-Speed WiFi", "AC"]
+    },
+    {
+      "id": "DEMO-V120",
+      "name": "Conference Room C (Equivalent / Small)",
+      "type": "Indoor",
+      "capacity": 120,
+      "status": "Open",
+      "floor": "Admin Block",
+      "facilities": ["Video Conf", "Whiteboard", "AC"],
+      "expectedOutcome": "Infeasible: capacity 120 < 200 expectedAttendees"
+    },
+    {
+      "id": "DEMO-V220",
+      "name": "Tech Seminar Studio (Replacement)",
+      "type": "Indoor",
+      "capacity": 220,
+      "status": "Open",
+      "floor": "Tech Block",
+      "facilities": ["High-Speed WiFi", "Projector", "Power Strips"],
+      "expectedOutcome": "Feasible: capacity 220 >= 200 expectedAttendees"
+    }
+  ]
+}

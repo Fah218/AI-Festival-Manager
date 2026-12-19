@@ -1,0 +1,14 @@
+[
+  {
+    "label": "Venue Closure (Rain)",
+    "prompt": "Heavy rain alert! Close Open Air Amphitheatre (V2) for Day 1 evening and move EDM Night: Neon Pulse to Main Auditorium or reschedule."
+  },
+  {
+    "label": "Speaker Cancellation",
+    "prompt": "DJ Zephyr cancelled last minute due to flight delay. Find a backup or reschedule EDM Night: Neon Pulse without exceeding budget."
+  },
+  {
+    "label": "Sponsor Withdrawal",
+    "prompt": "VoltEnergy Drinks withdrew their ₹75,000 sponsorship. Rebalance non-essential event budgets while keeping completed events untouched."
+  }
+]

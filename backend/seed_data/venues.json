@@ -1,0 +1,132 @@
+[
+  {
+    "id": "V1",
+    "name": "Main Auditorium",
+    "type": "Indoor",
+    "capacity": 1500,
+    "status": "Open",
+    "floor": "Block A",
+    "facilities": [
+      "4K LED Wall",
+      "Dolby Audio",
+      "AC"
+    ]
+  },
+  {
+    "id": "V2",
+    "name": "Open Air Amphitheatre",
+    "type": "Outdoor",
+    "capacity": 2000,
+    "status": "Open",
+    "floor": "Central Lawn",
+    "facilities": [
+      "Concert Rig",
+      "Floodlights",
+      "Stage Truss"
+    ]
+  },
+  {
+    "id": "V3",
+    "name": "Innovation Lab 101",
+    "type": "Indoor",
+    "capacity": 250,
+    "status": "Open",
+    "floor": "Tech Block",
+    "facilities": [
+      "High-Speed WiFi",
+      "Projector",
+      "Power Strips"
+    ]
+  },
+  {
+    "id": "V4",
+    "name": "Seminar Hall B",
+    "type": "Indoor",
+    "capacity": 350,
+    "status": "Open",
+    "floor": "Block B",
+    "facilities": [
+      "Podium",
+      "PA System",
+      "AC"
+    ]
+  },
+  {
+    "id": "V5",
+    "name": "Robotics Arena",
+    "type": "Indoor",
+    "capacity": 600,
+    "status": "Open",
+    "floor": "Mech Wing",
+    "facilities": [
+      "Safety Mesh",
+      "3-Phase Power",
+      "Scoreboard"
+    ]
+  },
+  {
+    "id": "V6",
+    "name": "Esports Bunker",
+    "type": "Indoor",
+    "capacity": 400,
+    "status": "Open",
+    "floor": "CS Block",
+    "facilities": [
+      "60 Gaming PCs",
+      "1Gbps LAN",
+      "Caster Desk"
+    ]
+  },
+  {
+    "id": "V7",
+    "name": "Art & Design Studio",
+    "type": "Indoor",
+    "capacity": 180,
+    "status": "Open",
+    "floor": "Fine Arts",
+    "facilities": [
+      "Easels",
+      "Track Lighting",
+      "Sink"
+    ]
+  },
+  {
+    "id": "V8",
+    "name": "Quadrangle Stage",
+    "type": "Outdoor",
+    "capacity": 900,
+    "status": "Open",
+    "floor": "East Quad",
+    "facilities": [
+      "Portable PA",
+      "Canopy",
+      "Booths"
+    ]
+  },
+  {
+    "id": "V9",
+    "name": "Conference Room C",
+    "type": "Indoor",
+    "capacity": 120,
+    "status": "Open",
+    "floor": "Admin Block",
+    "facilities": [
+      "Video Conf",
+      "Whiteboard",
+      "AC"
+    ]
+  },
+  {
+    "id": "V10",
+    "name": "Sports Complex Court",
+    "type": "Outdoor",
+    "capacity": 800,
+    "status": "Open",
+    "floor": "South Ground",
+    "facilities": [
+      "Scoreboard",
+      "Floodlights",
+      "First Aid"
+    ]
+  }
+]

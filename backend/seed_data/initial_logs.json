@@ -1,0 +1,29 @@
+[
+  {
+    "id": "LOG-101",
+    "timestamp": "19 Dec • 09:30 AM",
+    "type": "System",
+    "actor": "Deterministic Scheduler",
+    "title": "Initial Festival Schedule Locked",
+    "description": "Assigned 30 events across 10 venues and 50 volunteers within ₹5,00,000 budget.",
+    "impact": "0 conflicts"
+  },
+  {
+    "id": "LOG-102",
+    "timestamp": "19 Dec • 10:45 AM",
+    "type": "Completed",
+    "actor": "Ops Monitor",
+    "title": "E01 Opening Keynote Marked Completed",
+    "description": "Dr. Aarav Mehta concluded keynote at Main Auditorium (1,400 attendees). Locked from future rescheduling.",
+    "impact": "Immutable"
+  },
+  {
+    "id": "LOG-103",
+    "timestamp": "19 Dec • 11:40 AM",
+    "type": "Completed",
+    "actor": "Ops Monitor",
+    "title": "E02 Hackathon Kickoff Marked Completed",
+    "description": "240 hackers checked into Innovation Lab 101. Volunteers reassigned to RoboWars.",
+    "impact": "Immutable"
+  }
+]

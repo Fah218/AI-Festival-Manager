@@ -1,0 +1,23 @@
+[
+  {
+    "id": "S1",
+    "name": "ByteCraft Cloud",
+    "tier": "Title Sponsor",
+    "contribution": 150000,
+    "status": "Confirmed"
+  },
+  {
+    "id": "S2",
+    "name": "VoltEnergy Drinks",
+    "tier": "Co-Sponsor",
+    "contribution": 75000,
+    "status": "Confirmed"
+  },
+  {
+    "id": "S3",
+    "name": "FinEdge Capital",
+    "tier": "Track Sponsor",
+    "contribution": 50000,
+    "status": "Confirmed"
+  }
+]

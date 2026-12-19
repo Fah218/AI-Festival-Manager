@@ -1,0 +1,44 @@
+[
+  {
+    "id": "B1",
+    "category": "Stage & Sound Production",
+    "allocated": 145000,
+    "spent": 112000,
+    "status": "On Track"
+  },
+  {
+    "id": "B2",
+    "category": "Artist & Speaker Honorarium",
+    "allocated": 130000,
+    "spent": 95000,
+    "status": "On Track"
+  },
+  {
+    "id": "B3",
+    "category": "Prizes & Hackathon Grants",
+    "allocated": 85000,
+    "spent": 60000,
+    "status": "On Track"
+  },
+  {
+    "id": "B4",
+    "category": "Logistics, Security & Medical",
+    "allocated": 65000,
+    "spent": 48000,
+    "status": "On Track"
+  },
+  {
+    "id": "B5",
+    "category": "Marketing, Merch & Passes",
+    "allocated": 45000,
+    "spent": 39000,
+    "status": "Near Limit"
+  },
+  {
+    "id": "B6",
+    "category": "Emergency Crisis Reserve",
+    "allocated": 30000,
+    "spent": 5000,
+    "status": "Protected"
+  }
+]
