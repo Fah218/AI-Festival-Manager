@@ -9,6 +9,7 @@ from .festival import Festival
 from .financial_transaction import FinancialTransaction
 from .schedule import ScheduleEntry, ScheduleVersion, VolunteerAssignment
 from .sponsor import Sponsor
+from .student import Student
 from .venue import Venue
 from .volunteer import Volunteer, VolunteerAvailability
 
@@ -21,6 +22,7 @@ __all__ = [
     "Volunteer",
     "VolunteerAvailability",
     "Sponsor",
+    "Student",
     "BudgetCategory",
     "FinancialTransaction",
     "ScheduleVersion",

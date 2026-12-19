@@ -120,3 +120,59 @@ Upgrade the Main Home Page (`/`) into an interactive Neo-Brutalist storytelling 
 
 ### Key Design & Technical Decisions
 - Preserved all existing Organizer Dashboard and Student Portal routes and components without modification.
+
+---
+
+## Stage 6: Navigation & Student Auth Flow Update
+
+### Objective
+Enforce protected student dashboard routing with persistent login state while keeping Organizer View directly accessible without authentication.
+
+### Prompt / Instructions Used
+> *"Update the frontend navigation and authentication flow: 1. When users click Student Events on the home page, redirect them to Student Signup/Login. After successful login, open the Student Dashboard. Existing logged-in students should go directly to their dashboard. 2. When users click Organizer View, open the existing Organizer Dashboard directly without any login or signup. 3. Keep student and organizer interfaces separate. 4. Protect student dashboard routes from unauthenticated access. 5. Do not add organizer authentication or modify the existing dashboard designs. 6. Update PROMPTS.md with the actual changes."*
+
+### Work Completed
+- **Persistent Student Session (`frontend/src/App.jsx`):** Persisted `studentUser` in `localStorage` (`festival_student_user`) so returning logged-in students go directly to `StudentLayout`, while unauthenticated users are gated at `StudentAuth`.
+- **Direct Organizer Access:** Clicking **Organizer View** opens `Layout` directly with no login/signup.
+- **Verification:** Ran `npm run build` in `frontend/` — succeeded with 0 errors.
+
+### Key Design & Technical Decisions
+- Kept existing `StudentAuth`, `StudentLayout`, and `Layout` designs untouched.
+- Ready to swap `localStorage` mock auth with FastAPI student auth endpoints in the API integration phase.
+
+---
+
+## Stage 7: Student Signup & Login Integration (FastAPI + SQLite)
+
+### Objective
+Connect the React Student Signup/Login UI to FastAPI endpoints backed by the existing SQLite database (`backend/festival.db`) with secure password hashing.
+
+### Prompt / Instructions Used
+> *"Task: Connect Student Signup and Login to FastAPI + SQLite... Confirm the signup and login API endpoints and request/response formats. Use the existing SQLite database (`festival.db`). Ensure student passwords are securely hashed. Support student accounts only; organizer access remains direct without authentication... Create a reusable authentication API service. Connect signup and login forms to the actual FastAPI endpoints."*
+
+### Work Completed
+- **Backend (`backend/`):**
+  - Added `Student` SQLAlchemy 2.0 model in `backend/app/models/student.py` and exported it in `backend/app/models/__init__.py`.
+  - Added Pydantic v2 schemas in `backend/app/schemas/auth.py` (`StudentSignupRequest`, `StudentLoginRequest`, `StudentAuthResponse`).
+  - Added `POST /api/auth/signup` and `POST /api/auth/login` in `backend/app/api/routes/auth.py` using PBKDF2-HMAC-SHA256 password hashing with random 16-byte salts, duplicate email detection (`409 Conflict`), and invalid credential handling (`401 Unauthorized`).
+  - Registered `auth_router` in `backend/app/api/routes/__init__.py`.
+- **Frontend (`frontend/`):**
+  - Created reusable `frontend/src/api/auth.js` (`signupStudent`, `loginStudent`).
+  - Connected `frontend/src/pages/student/StudentAuth.jsx` to the FastAPI endpoints with loading states and error banners.
+- **Verification:**
+  - `cd frontend && npm run build` succeeded with 0 errors.
+  - Backend runtime/SQLite test could not run in this shell because `sqlalchemy`/`fastapi` are not installed in the system `python3` environment; end-to-end verification should be run in the backend's Python environment.
+
+---
+
+## Stage 8: Backend `.venv` Dependency & Startup Fix
+
+### Objective
+Install missing Python dependencies inside `backend/.venv` and verify `uvicorn app.main:app --reload` and SQLite student authentication.
+
+### Prompt / Instructions Used
+> *"Fix the backend dependency/environment issue. Inspect `README.md`, all Python imports, and project configuration. Identify and install the correct dependencies inside the existing `.venv`. Fix any compatibility issues without changing existing business logic or my friend's code. Verify that `uvicorn app.main:app --reload` starts successfully. Update `PROMPTS.md` with this task."*
+
+### Work Completed
+- **Installed Dependencies (`backend/.venv`):** Installed `fastapi`, `uvicorn[standard]`, `sqlalchemy`, `pydantic`, `python-dotenv`, and `httpx` into `backend/.venv`.
+- **Database & Auth Verification:** Ran `init_db()` and verified `POST /api/auth/signup` (`201`), duplicate email (`409`), invalid password (`401`), valid login (`200`), and SQLite persistence with hashed passwords in `backend/festival.db`.

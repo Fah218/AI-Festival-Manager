@@ -41,8 +41,15 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
 
-  // Student Portal State
-  const [studentUser, setStudentUser] = useState(null);
+  // Student Portal State (persisted in localStorage for session continuity)
+  const [studentUser, setStudentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('festival_student_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [studentTab, setStudentTab] = useState('discover');
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [registeredIds, setRegisteredIds] = useState(['E03', 'E09']);
@@ -190,7 +197,10 @@ export default function App() {
     if (!studentUser) {
       return (
         <StudentAuth
-          onLogin={(user) => setStudentUser(user)}
+          onLogin={(user) => {
+            localStorage.setItem('festival_student_user', JSON.stringify(user));
+            setStudentUser(user);
+          }}
           onSwitchToOrganizer={() => setPortalMode('organizer')}
         />
       );
@@ -209,7 +219,10 @@ export default function App() {
         }}
         myEventsCount={registeredIds.length}
         unreadCount={unreadCount}
-        onLogout={() => setStudentUser(null)}
+        onLogout={() => {
+          localStorage.removeItem('festival_student_user');
+          setStudentUser(null);
+        }}
         onSwitchToOrganizer={() => setPortalMode('organizer')}
       >
         {selectedEventId && selectedEvent ? (

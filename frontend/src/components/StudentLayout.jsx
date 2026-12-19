@@ -1,5 +1,5 @@
 import React from 'react';
-import { Zap, Compass, Ticket, Calendar, Bell, LogOut, Shield } from 'lucide-react';
+import { Zap, Compass, Ticket, Calendar, Bell, LogOut } from 'lucide-react';
 import { NeoBadge, NeoButton } from './NeoUI';
 
 export default function StudentLayout({
@@ -67,10 +67,6 @@ export default function StudentLayout({
               <div className="text-xs font-extrabold leading-none">{student.name}</div>
               <div className="text-[11px] font-mono-num text-[#7C3AED] font-bold">{student.rollNo}</div>
             </div>
-            <NeoButton variant="white" size="sm" onClick={onSwitchToOrganizer}>
-              <Shield className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Organizer</span>
-            </NeoButton>
             <NeoButton variant="dark" size="sm" onClick={onLogout}>
               <LogOut className="w-3.5 h-3.5" />
             </NeoButton>

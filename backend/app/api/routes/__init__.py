@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from .auth import router as auth_router
 from .crises import router as crises_router
 from .events import router as events_router
 from .festival import router as festival_router
@@ -18,3 +19,4 @@ api_router.include_router(venues_router)
 api_router.include_router(volunteers_router)
 api_router.include_router(finance_router)
 api_router.include_router(crises_router)
+api_router.include_router(auth_router)

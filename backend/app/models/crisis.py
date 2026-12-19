@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -40,13 +40,13 @@ class Crisis(Base):
     )
     crisis_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    affected_event_id: Mapped[str | None] = mapped_column(
+    affected_event_id: Mapped[Optional[str]] = mapped_column(
         String(20), ForeignKey("events.id", ondelete="RESTRICT"), nullable=True, index=True
     )
-    affected_venue_id: Mapped[str | None] = mapped_column(
+    affected_venue_id: Mapped[Optional[str]] = mapped_column(
         String(20), ForeignKey("venues.id", ondelete="RESTRICT"), nullable=True, index=True
     )
-    affected_sponsor_id: Mapped[str | None] = mapped_column(
+    affected_sponsor_id: Mapped[Optional[str]] = mapped_column(
         String(20), ForeignKey("sponsors.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     budget_impact: Mapped[Decimal] = mapped_column(
@@ -56,13 +56,13 @@ class Crisis(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Relationships
     festival: Mapped[Festival] = relationship(back_populates="crises")
-    affected_event: Mapped[Event | None] = relationship(back_populates="crises")
-    affected_venue: Mapped[Venue | None] = relationship(back_populates="crises")
-    affected_sponsor: Mapped[Sponsor | None] = relationship(back_populates="crises")
+    affected_event: Mapped[Optional[Event]] = relationship(back_populates="crises")
+    affected_venue: Mapped[Optional[Venue]] = relationship(back_populates="crises")
+    affected_sponsor: Mapped[Optional[Sponsor]] = relationship(back_populates="crises")
     change_logs: Mapped[list[ChangeLog]] = relationship(
         back_populates="crisis", passive_deletes=True
     )

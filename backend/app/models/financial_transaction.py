@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -38,13 +38,13 @@ class FinancialTransaction(Base):
     festival_id: Mapped[str] = mapped_column(
         String(32), ForeignKey("festivals.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    event_id: Mapped[str | None] = mapped_column(
+    event_id: Mapped[Optional[str]] = mapped_column(
         String(20), ForeignKey("events.id", ondelete="RESTRICT"), nullable=True, index=True
     )
-    sponsor_id: Mapped[str | None] = mapped_column(
+    sponsor_id: Mapped[Optional[str]] = mapped_column(
         String(20), ForeignKey("sponsors.id", ondelete="RESTRICT"), nullable=True, index=True
     )
-    budget_category_id: Mapped[str | None] = mapped_column(
+    budget_category_id: Mapped[Optional[str]] = mapped_column(
         String(20),
         ForeignKey("budget_categories.id", ondelete="RESTRICT"),
         nullable=True,
@@ -60,8 +60,8 @@ class FinancialTransaction(Base):
 
     # Relationships
     festival: Mapped[Festival] = relationship(back_populates="financial_transactions")
-    event: Mapped[Event | None] = relationship(back_populates="financial_transactions")
-    sponsor: Mapped[Sponsor | None] = relationship(back_populates="financial_transactions")
-    budget_category: Mapped[BudgetCategory | None] = relationship(
+    event: Mapped[Optional[Event]] = relationship(back_populates="financial_transactions")
+    sponsor: Mapped[Optional[Sponsor]] = relationship(back_populates="financial_transactions")
+    budget_category: Mapped[Optional[BudgetCategory]] = relationship(
         back_populates="financial_transactions"
     )
