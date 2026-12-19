@@ -15,6 +15,7 @@ import StudentEventDetail from './pages/student/StudentEventDetail';
 import StudentMyEvents from './pages/student/StudentMyEvents';
 import StudentTimetable from './pages/student/StudentTimetable';
 import StudentNotifications from './pages/student/StudentNotifications';
+import HomePage from './pages/HomePage';
 import {
   INITIAL_EVENTS,
   INITIAL_VENUES,
@@ -26,7 +27,7 @@ import {
 } from './data/festivalData';
 
 export default function App() {
-  const [portalMode, setPortalMode] = useState('organizer'); // 'organizer' | 'student'
+  const [portalMode, setPortalMode] = useState('home'); // 'home' | 'organizer' | 'student'
   const [activePage, setActivePage] = useState('overview');
   const [events, setEvents] = useState(INITIAL_EVENTS);
   const [venues, setVenues] = useState(INITIAL_VENUES);
@@ -181,6 +182,15 @@ export default function App() {
       prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
     );
   };
+
+  if (portalMode === 'home') {
+    return (
+      <HomePage
+        onOpenOrganizer={() => setPortalMode('organizer')}
+        onOpenStudent={() => setPortalMode('student')}
+      />
+    );
+  }
 
   if (portalMode === 'student') {
     if (!studentUser) {
