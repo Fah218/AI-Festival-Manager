@@ -80,7 +80,7 @@ def process_crisis(
     session: Session,
     request: CrisisCreateRequest,
     *,
-    time_limit_seconds: float = 30.0,
+    time_limit_seconds: float = 45.0,
 ) -> CrisisImpactReport:
     """
     Validate and process a crisis against the latest active schedule version.

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Sparkles, CheckCircle2, Send, XCircle } from 'lucide-react';
 import { NeoCard, NeoButton, NeoBadge, SectionHeader } from '../components/NeoUI';
 
@@ -37,6 +37,27 @@ export default function CrisisManager({
   const openVenues = venues.filter((v) => v.status === 'Open');
   const nonCompletedEvents = events.filter((e) => e.status !== 'Completed' && e.status !== 'Cancelled');
   const activeSponsors = sponsors.filter((s) => s.status !== 'Withdrawn');
+
+  useEffect(() => {
+    if (nonCompletedEvents.length > 0 && !nonCompletedEvents.some((e) => e.id === affectedEventId)) {
+      setAffectedEventId(nonCompletedEvents[0].id);
+    }
+  }, [nonCompletedEvents, affectedEventId]);
+
+  useEffect(() => {
+    const openIds = new Set(openVenues.map((v) => v.id));
+    setAffectedVenueIds((prev) => {
+      const filtered = prev.filter((id) => openIds.has(id));
+      if (filtered.length > 0) return filtered;
+      return openVenues.length > 0 ? [openVenues[0].id] : [];
+    });
+  }, [venues]);
+
+  useEffect(() => {
+    if (activeSponsors.length > 0 && !activeSponsors.some((s) => s.id === affectedSponsorId)) {
+      setAffectedSponsorId(activeSponsors[0].id);
+    }
+  }, [activeSponsors, affectedSponsorId]);
 
   const toggleVenueSelection = (vid) => {
     setAffectedVenueIds((prev) =>
@@ -250,7 +271,8 @@ export default function CrisisManager({
             {crisisType === 'BudgetReduction' && (
               <div>
                 <label className="block text-xs font-extrabold uppercase mb-1">
-                  Revised Budget Limit (INR) — Current: {formatINR(festival?.initial_budget ?? 500000)}
+                  Revised Budget Limit (INR) — Current:{' '}
+                  {formatINR(festival?.current_available_budget ?? festival?.initial_budget ?? 500000)}
                 </label>
                 <input
                   type="number"

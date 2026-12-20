@@ -13,13 +13,21 @@ export class ApiError extends Error {
 
 async function requestJson(path, options = {}) {
   const url = `${API_BASE_URL}${path}`;
-  const response = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+      ...options,
+    });
+  } catch (err) {
+    throw new ApiError(
+      `Unable to reach Festival.AI backend at ${API_BASE_URL}. (${err?.message || 'Network error'})`,
+      0
+    );
+  }
 
   let payload = null;
   const contentType = response.headers.get('content-type') || '';
