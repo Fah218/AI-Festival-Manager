@@ -1,0 +1,7 @@
+# Runtime dependencies for Festival.AI backend
+# Test dependencies (pytest, httpx) are in requirements-dev.txt
+fastapi==0.124.2
+uvicorn==0.38.0
+sqlalchemy==2.0.59
+pydantic==2.11.7
+ortools==9.15.6755
