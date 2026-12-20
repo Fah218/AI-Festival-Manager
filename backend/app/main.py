@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from app.api.routes import api_router
 from app.db.init_db import init_db
-from app.db.seed import seed_all
+from app.db.seed import seed_database
 from app.db.session import get_session
 from app.models.festival import Festival
 
@@ -21,7 +21,7 @@ async def lifespan(_app: FastAPI):
     init_db()
     with get_session() as db:
         if (db.scalar(select(func.count(Festival.id))) or 0) == 0:
-            seed_all(db)
+            seed_database(session=db)
     yield
 
 
