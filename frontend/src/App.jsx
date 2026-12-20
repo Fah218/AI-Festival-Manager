@@ -64,10 +64,23 @@ export default function App() {
   const remainingBudget = totalAllocated - totalSpent;
   const activeCrisesCount = crises.length;
 
-  const handleUpdateEventStatus = (eventId) => {
-    setActionNotice(
-      `Event ${eventId} status changes must be processed via Crisis Manager so the backend CP-SAT solver validates constraints.`
-    );
+  const handleUpdateEventStatus = async (eventId, newStatus) => {
+    setActionNotice(null);
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+    try {
+      const res = await fetch(`${apiBase}/api/events/${eventId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Failed to update ${eventId}`);
+      }
+      await loadFestivalData({ silent: true });
+    } catch (err) {
+      setActionNotice(err?.message || `Unable to update ${eventId} status.`);
+    }
   };
 
   const handleCloseVenueViaCrisis = async (venue) => {
