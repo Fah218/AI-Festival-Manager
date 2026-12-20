@@ -14,6 +14,22 @@ export default function EventManagement({ events, venues, onUpdateEventStatus })
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [updatingEventId, setUpdatingEventId] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+
+  const handleStatusChange = async (eventId, nextStatus, currentStatus) => {
+    if (!nextStatus || nextStatus === currentStatus || updatingEventId) return;
+    setUpdatingEventId(eventId);
+    setFeedback(null);
+    try {
+      const res = await onUpdateEventStatus(eventId, nextStatus);
+      setFeedback({ type: 'success', text: res?.message || `Updated ${eventId} to ${nextStatus}.` });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.message || `Failed to update ${eventId}.` });
+    } finally {
+      setUpdatingEventId(null);
+    }
+  };
 
   const categories = ['All', 'Tech', 'Cultural', 'Workshop', 'Keynote', 'Gaming', 'Sports'];
   const statuses = ['All', 'Completed', 'Ongoing', 'Scheduled', 'Rescheduled', 'Cancelled'];
@@ -73,6 +89,19 @@ export default function EventManagement({ events, venues, onUpdateEventStatus })
         </div>
       </NeoCard>
 
+      {feedback && (
+        <NeoCard
+          className={`p-3 flex items-center justify-between gap-3 ${
+            feedback.type === 'error' ? 'bg-[#FF5D8F] text-white' : 'bg-[#34D399] text-[#111111]'
+          }`}
+        >
+          <span className="text-xs font-bold">{feedback.text}</span>
+          <NeoButton size="sm" variant="white" onClick={() => setFeedback(null)}>
+            Dismiss
+          </NeoButton>
+        </NeoCard>
+      )}
+
       {/* Events Table */}
       <NeoCard className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -117,21 +146,29 @@ export default function EventManagement({ events, venues, onUpdateEventStatus })
                       </NeoBadge>
                     </td>
                     <td className="p-3.5 text-right">
-                      {isCompleted ? (
+                      {isCompleted || ev.status === 'Cancelled' ? (
                         <span className="text-xs font-bold text-[#111111]/45 inline-flex items-center gap-1">
-                          <Lock className="w-3 h-3" /> Locked
+                          <Lock className="w-3 h-3" /> {isCompleted ? 'Locked' : 'Cancelled'}
                         </span>
+                      ) : updatingEventId === ev.id ? (
+                        <span className="text-xs font-bold text-[#7C3AED]">Updating...</span>
                       ) : (
                         <select
                           value={ev.status}
-                          onChange={(e) => onUpdateEventStatus(ev.id, e.target.value)}
-                          className="neo-input px-2 py-1 rounded-lg text-xs font-bold cursor-pointer"
+                          disabled={updatingEventId !== null}
+                          onChange={(e) => handleStatusChange(ev.id, e.target.value, ev.status)}
+                          className="neo-input px-2 py-1 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
                         >
-                          <option value="Ongoing">Ongoing</option>
-                          <option value="Scheduled">Scheduled</option>
-                          <option value="Rescheduled">Rescheduled</option>
-                          <option value="Cancelled">Cancelled</option>
-                          <option value="Completed">Mark Completed</option>
+                          <option value={ev.status}>{ev.status}</option>
+                          {ev.status === 'Scheduled' && (
+                            <>
+                              <option value="Ongoing">Ongoing</option>
+                              <option value="Cancelled">Cancelled</option>
+                            </>
+                          )}
+                          {ev.status === 'Ongoing' && (
+                            <option value="Completed">Mark Completed</option>
+                          )}
                         </select>
                       )}
                     </td>

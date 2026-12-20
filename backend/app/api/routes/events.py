@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.schemas import EventResponse
+from app.schemas import EventResponse, EventStatusUpdateRequest, EventStatusUpdateResponse
+from app.services.event_service import EventTransitionError, update_event_status
 from app.services.read_service import get_event_by_id, list_events
 
 router = APIRouter(prefix="/events", tags=["Events"])
@@ -32,3 +33,23 @@ def read_event(event_id: str, db: Session = Depends(get_db)) -> EventResponse:
             detail=f"Event '{event_id}' not found.",
         )
     return event
+
+
+@router.patch("/{event_id}/status", response_model=EventStatusUpdateResponse)
+def patch_event_status(
+    event_id: str,
+    payload: EventStatusUpdateRequest,
+    db: Session = Depends(get_db),
+) -> EventStatusUpdateResponse:
+    """Apply an allowed backend-validated event lifecycle status transition."""
+    try:
+        return update_event_status(
+            db,
+            event_id,
+            payload.status,
+            reason=payload.reason,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except EventTransitionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

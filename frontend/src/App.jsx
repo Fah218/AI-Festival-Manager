@@ -16,28 +16,22 @@ import StudentMyEvents from './pages/student/StudentMyEvents';
 import StudentTimetable from './pages/student/StudentTimetable';
 import StudentNotifications from './pages/student/StudentNotifications';
 import HomePage from './pages/HomePage';
-import {
-  INITIAL_EVENTS,
-  INITIAL_VENUES,
-  INITIAL_VOLUNTEERS,
-  INITIAL_BUDGET_ITEMS,
-  INITIAL_SPONSORS,
-  INITIAL_LOGS,
-  STUDENT_NOTIFICATIONS,
-} from './data/festivalData';
+import { NeoButton, NeoCard } from './components/NeoUI';
+import { fetchAllFestivalData, submitCrisisRequest, updateEventStatusRequest } from './api/client';
+import { STUDENT_NOTIFICATIONS } from './data/festivalData';
 
 export default function App() {
   const [portalMode, setPortalMode] = useState('home'); // 'home' | 'organizer' | 'student'
   const [activePage, setActivePage] = useState('overview');
   const [festival, setFestival] = useState(null);
-  const [events, setEvents] = useState(INITIAL_EVENTS);
-  const [venues, setVenues] = useState(INITIAL_VENUES);
-  const [volunteers] = useState(INITIAL_VOLUNTEERS);
-  const [budgetItems, setBudgetItems] = useState(INITIAL_BUDGET_ITEMS);
-  const [sponsors, setSponsors] = useState(INITIAL_SPONSORS);
+  const [events, setEvents] = useState([]);
+  const [venues, setVenues] = useState([]);
+  const [volunteers, setVolunteers] = useState([]);
+  const [budgetItems, setBudgetItems] = useState([]);
+  const [sponsors, setSponsors] = useState([]);
   const [crises, setCrises] = useState([]);
-  const [logs, setLogs] = useState(INITIAL_LOGS);
-  const [loading, setLoading] = useState(false);
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
 
@@ -55,9 +49,28 @@ export default function App() {
   const [registeredIds, setRegisteredIds] = useState(['E03', 'E09']);
   const [notifications, setNotifications] = useState(STUDENT_NOTIFICATIONS);
 
-  const loadFestivalData = useCallback(async () => {
+  const loadFestivalData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setLoadError(null);
-    setLoading(false);
+    try {
+      const data = await fetchAllFestivalData();
+      setFestival(data.festival);
+      setEvents(data.events);
+      setVenues(data.venues);
+      setVolunteers(data.volunteers);
+      setBudgetItems(data.budgetItems);
+      setSponsors(data.sponsors);
+      setCrises(data.crises);
+      setLogs(data.logs);
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to connect to Festival.AI backend.');
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -67,10 +80,12 @@ export default function App() {
   const remainingBudget = festival?.current_available_budget ?? null;
   const activeCrisesCount = crises.length;
 
-  const handleUpdateEventStatus = (eventId) => {
-    setActionNotice(
-      `Event ${eventId} status changes must be processed via Crisis Manager so the backend CP-SAT solver validates constraints.`
-    );
+  const handleUpdateEventStatus = async (eventId, newStatus) => {
+    setActionNotice(null);
+    const result = await updateEventStatusRequest(eventId, newStatus);
+    await loadFestivalData({ silent: true });
+    setActionNotice(result.message);
+    return result;
   };
 
   const handleCloseVenueViaCrisis = async (venue) => {

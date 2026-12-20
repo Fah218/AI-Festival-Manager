@@ -199,3 +199,10 @@ export async function submitCrisisRequest(payload) {
     body: JSON.stringify(payload),
   });
 }
+
+export async function updateEventStatusRequest(eventId, status, reason = null) {
+  return requestJson(`/api/events/${encodeURIComponent(eventId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, ...(reason ? { reason } : {}) }),
+  });
+}

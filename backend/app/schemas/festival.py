@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, time
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -52,6 +53,16 @@ class EventResponse(BaseModel):
     day_number: int | None = None
     start_time: time | None = None
     end_time: time | None = None
+
+
+class EventStatusUpdateRequest(BaseModel):
+    status: Literal["Ongoing", "Completed", "Cancelled"]
+    reason: str | None = None
+
+
+class EventStatusUpdateResponse(BaseModel):
+    event: EventResponse
+    message: str
 
 
 class VenueResponse(BaseModel):
