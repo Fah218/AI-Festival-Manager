@@ -16,6 +16,7 @@ import StudentMyEvents from './pages/student/StudentMyEvents';
 import StudentTimetable from './pages/student/StudentTimetable';
 import StudentNotifications from './pages/student/StudentNotifications';
 import HomePage from './pages/HomePage';
+import { NeoButton, NeoCard } from './components/NeoUI';
 import {
   INITIAL_EVENTS,
   INITIAL_VENUES,
