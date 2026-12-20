@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -12,6 +13,8 @@ from app.models import (
     Event,
     ScheduleEntry,
     ScheduleVersion,
+    Venue,
+    Volunteer,
     VolunteerAssignment,
 )
 from app.schemas import EventResponse, EventStatusUpdateResponse
@@ -86,12 +89,46 @@ def update_event_status(
             f"Invalid status transition for '{event_id}': '{current_status}' -> '{target_status}'."
         )
 
+    prev_venue = session.get(Venue, entry.venue_id) if entry.venue_id else None
+    prev_venue_name = prev_venue.name if prev_venue else entry.venue_id
+    prev_date = (
+        (event_obj.festival.start_date + timedelta(days=entry.day_number - 1)).isoformat()
+        if entry.day_number is not None
+        else None
+    )
+    prev_start_str = f"{entry.start_time.hour:02d}:{entry.start_time.minute:02d}" if entry.start_time else None
+    prev_end_str = f"{entry.end_time.hour:02d}:{entry.end_time.minute:02d}" if entry.end_time else None
+
+    vol_rows = session.execute(
+        select(VolunteerAssignment, Volunteer.name)
+        .join(Volunteer, Volunteer.id == VolunteerAssignment.volunteer_id)
+        .where(VolunteerAssignment.schedule_entry_id == entry.id)
+        .order_by(Volunteer.id)
+    ).all()
+
     prev_state = {
+        "event_id": event_id,
+        "event_name": event_obj.name,
         "status": current_status,
         "venue_id": entry.venue_id,
+        "venue_name": prev_venue_name,
         "day_number": entry.day_number,
+        "date": prev_date,
+        "start_time": prev_start_str,
+        "end_time": prev_end_str,
         "planned_cost": str(entry.planned_cost),
+        "volunteer_assignments": [
+            {
+                "volunteer_id": va.volunteer_id,
+                "volunteer_name": vol_name,
+                "assigned_role": va.assigned_role,
+                "assignment_status": va.assignment_status,
+            }
+            for va, vol_name in vol_rows
+        ],
     }
+
+    volunteer_changes: list[dict] = []
 
     if target_status == "Ongoing":
         entry.status = "Ongoing"
@@ -101,11 +138,20 @@ def update_event_status(
 
     elif target_status == "Completed":
         entry.status = "Completed"
-        assignments = session.scalars(
-            select(VolunteerAssignment).where(VolunteerAssignment.schedule_entry_id == entry.id)
-        ).all()
-        for va in assignments:
+        for va, vol_name in vol_rows:
+            prev_as = va.assignment_status
             va.assignment_status = "Completed"
+            volunteer_changes.append({
+                "volunteer_id": va.volunteer_id,
+                "volunteer_name": vol_name,
+                "event_id": event_id,
+                "event_name": event_obj.name,
+                "action": "completed",
+                "previous_assignment_status": prev_as,
+                "new_assignment_status": "Completed",
+                "released": False,
+                "reason": f"{event_id} ({event_obj.name}) marked Completed; assignment locked.",
+            })
         change_type = "Completed"
         log_reason = reason or f"Marked {event_id} ({event_obj.name}) as Completed and locked history."
         msg = f"{event_id} marked Completed and locked."
@@ -119,11 +165,20 @@ def update_event_status(
         entry.planned_cost = Decimal("0.00")
         entry.cancellation_reason = reason or "Cancelled via Event Management"
 
-        assignments = session.scalars(
-            select(VolunteerAssignment).where(VolunteerAssignment.schedule_entry_id == entry.id)
-        ).all()
-        for va in assignments:
+        for va, vol_name in vol_rows:
+            prev_as = va.assignment_status
             va.assignment_status = "Cancelled"
+            volunteer_changes.append({
+                "volunteer_id": va.volunteer_id,
+                "volunteer_name": vol_name,
+                "event_id": event_id,
+                "event_name": event_obj.name,
+                "action": "released",
+                "previous_assignment_status": prev_as,
+                "new_assignment_status": "Cancelled",
+                "released": True,
+                "reason": f"{event_id} ({event_obj.name}) was cancelled; volunteer released.",
+            })
 
         session.flush()
 
@@ -181,6 +236,14 @@ def update_event_status(
         log_reason = entry.cancellation_reason
         msg = f"{event_id} cancelled; venue and volunteer allocations released."
 
+    new_date = (
+        (event_obj.festival.start_date + timedelta(days=entry.day_number - 1)).isoformat()
+        if entry.day_number is not None
+        else None
+    )
+    new_start_str = f"{entry.start_time.hour:02d}:{entry.start_time.minute:02d}" if entry.start_time else None
+    new_end_str = f"{entry.end_time.hour:02d}:{entry.end_time.minute:02d}" if entry.end_time else None
+
     session.add(
         ChangeLog(
             festival_id=event_obj.festival_id,
@@ -189,9 +252,19 @@ def update_event_status(
             change_type=change_type,
             previous_state=prev_state,
             new_state={
+                "title": f"{change_type} — {event_id}: {event_obj.name}",
+                "actor": "Organizer (Event Management)",
+                "event_id": event_id,
+                "event_name": event_obj.name,
                 "status": entry.status,
                 "venue_id": entry.venue_id,
+                "venue_name": prev_venue_name if entry.venue_id else None,
+                "day_number": entry.day_number,
+                "date": new_date,
+                "start_time": new_start_str,
+                "end_time": new_end_str,
                 "planned_cost": str(entry.planned_cost),
+                "volunteer_changes": volunteer_changes,
             },
             reason=log_reason,
         )

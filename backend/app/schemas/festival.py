@@ -31,6 +31,13 @@ class FestivalResponse(BaseModel):
     volunteer_count: int
 
 
+class EventVolunteerAssignmentResponse(BaseModel):
+    volunteer_id: str
+    volunteer_name: str
+    assigned_role: str
+    assignment_status: str
+
+
 class EventResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -53,6 +60,8 @@ class EventResponse(BaseModel):
     day_number: int | None = None
     start_time: time | None = None
     end_time: time | None = None
+    assigned_volunteers: list[EventVolunteerAssignmentResponse] = []
+    assigned_volunteer_count: int = 0
 
 
 class EventStatusUpdateRequest(BaseModel):
@@ -79,6 +88,26 @@ class VenueResponse(BaseModel):
     operating_cost: Decimal | None
 
 
+class VolunteerEventAssignmentResponse(BaseModel):
+    event_id: str
+    event_name: str
+    day_number: int | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    venue_id: str | None = None
+    assigned_role: str
+    assignment_status: str
+
+
+class VolunteerAvailabilityResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    day_number: int
+    start_time: time
+    end_time: time
+    availability_status: str
+
+
 class VolunteerResponse(BaseModel):
     """Public volunteer representation (omits personal phone number)."""
 
@@ -90,6 +119,8 @@ class VolunteerResponse(BaseModel):
     role: str
     skills: list[str]
     status: str
+    assigned_events: list[VolunteerEventAssignmentResponse] = []
+    availabilities: list[VolunteerAvailabilityResponse] = []
 
 
 class BudgetCategoryResponse(BaseModel):

@@ -14,8 +14,17 @@ from app.models import (
     Sponsor,
     Venue,
     Volunteer,
+    VolunteerAssignment,
+    VolunteerAvailability,
 )
-from app.schemas import EventResponse, FestivalResponse
+from app.schemas import (
+    EventResponse,
+    EventVolunteerAssignmentResponse,
+    FestivalResponse,
+    VolunteerAvailabilityResponse,
+    VolunteerEventAssignmentResponse,
+    VolunteerResponse,
+)
 from app.services.crisis_service import compute_current_budget
 
 
@@ -51,13 +60,17 @@ def get_festival_overview(db: Session) -> FestivalResponse | None:
     )
 
 
-def _active_entries_by_event(db: Session) -> dict[str, ScheduleEntry]:
-    active_version_id = db.scalar(
+def _active_version_id(db: Session) -> int | None:
+    return db.scalar(
         select(ScheduleVersion.id)
         .where(ScheduleVersion.status == "Active")
         .order_by(ScheduleVersion.version_number.desc())
         .limit(1)
     )
+
+
+def _active_entries_by_event(db: Session) -> dict[str, ScheduleEntry]:
+    active_version_id = _active_version_id(db)
     if active_version_id is None:
         return {}
     entries = db.scalars(
@@ -66,7 +79,50 @@ def _active_entries_by_event(db: Session) -> dict[str, ScheduleEntry]:
     return {entry.event_id: entry for entry in entries}
 
 
-def _to_event_response(event: Event, entry: ScheduleEntry | None) -> EventResponse:
+def _active_assignments_by_event(
+    db: Session,
+    *,
+    event_id: str | None = None,
+) -> dict[str, list[EventVolunteerAssignmentResponse]]:
+    active_version_id = _active_version_id(db)
+    if active_version_id is None:
+        return {}
+    stmt = (
+        select(
+            ScheduleEntry.event_id,
+            Volunteer.id,
+            Volunteer.name,
+            VolunteerAssignment.assigned_role,
+            VolunteerAssignment.assignment_status,
+        )
+        .join(VolunteerAssignment, VolunteerAssignment.schedule_entry_id == ScheduleEntry.id)
+        .join(Volunteer, Volunteer.id == VolunteerAssignment.volunteer_id)
+        .where(ScheduleEntry.schedule_version_id == active_version_id)
+        .order_by(Volunteer.id)
+    )
+    if event_id is not None:
+        stmt = stmt.where(ScheduleEntry.event_id == event_id)
+    rows = db.execute(stmt).all()
+    grouped: dict[str, list[EventVolunteerAssignmentResponse]] = {}
+    for ev_id, vol_id, vol_name, role, assign_status in rows:
+        grouped.setdefault(ev_id, []).append(
+            EventVolunteerAssignmentResponse(
+                volunteer_id=vol_id,
+                volunteer_name=vol_name,
+                assigned_role=role,
+                assignment_status=assign_status,
+            )
+        )
+    return grouped
+
+
+def _to_event_response(
+    event: Event,
+    entry: ScheduleEntry | None,
+    assignments: list[EventVolunteerAssignmentResponse] | None = None,
+) -> EventResponse:
+    assigned_list = assignments or []
+    active_count = sum(1 for a in assigned_list if a.assignment_status != "Cancelled")
     return EventResponse(
         id=event.id,
         festival_id=event.festival_id,
@@ -87,6 +143,8 @@ def _to_event_response(event: Event, entry: ScheduleEntry | None) -> EventRespon
         day_number=entry.day_number if entry else None,
         start_time=entry.start_time if entry else None,
         end_time=entry.end_time if entry else None,
+        assigned_volunteers=assigned_list,
+        assigned_volunteer_count=active_count,
     )
 
 
@@ -103,7 +161,8 @@ def list_events(
     events = db.scalars(stmt).all()
 
     entry_map = _active_entries_by_event(db)
-    results = [_to_event_response(e, entry_map.get(e.id)) for e in events]
+    assign_map = _active_assignments_by_event(db)
+    results = [_to_event_response(e, entry_map.get(e.id), assign_map.get(e.id)) for e in events]
     if status is not None:
         results = [r for r in results if r.status == status]
     return results
@@ -115,7 +174,8 @@ def get_event_by_id(db: Session, event_id: str) -> EventResponse | None:
     if event is None:
         return None
     entry_map = _active_entries_by_event(db)
-    return _to_event_response(event, entry_map.get(event.id))
+    assign_map = _active_assignments_by_event(db, event_id=event_id)
+    return _to_event_response(event, entry_map.get(event.id), assign_map.get(event.id))
 
 
 def list_venues(db: Session) -> list[Venue]:
@@ -126,12 +186,109 @@ def get_venue_by_id(db: Session, venue_id: str) -> Venue | None:
     return db.get(Venue, venue_id)
 
 
-def list_volunteers(db: Session) -> list[Volunteer]:
-    return list(db.scalars(select(Volunteer).order_by(Volunteer.id)).all())
+def _active_assignments_by_volunteer(
+    db: Session,
+    *,
+    volunteer_id: str | None = None,
+) -> dict[str, list[VolunteerEventAssignmentResponse]]:
+    active_version_id = _active_version_id(db)
+    if active_version_id is None:
+        return {}
+    stmt = (
+        select(
+            VolunteerAssignment.volunteer_id,
+            Event.id,
+            Event.name,
+            ScheduleEntry.day_number,
+            ScheduleEntry.start_time,
+            ScheduleEntry.end_time,
+            ScheduleEntry.venue_id,
+            VolunteerAssignment.assigned_role,
+            VolunteerAssignment.assignment_status,
+        )
+        .join(ScheduleEntry, VolunteerAssignment.schedule_entry_id == ScheduleEntry.id)
+        .join(Event, Event.id == ScheduleEntry.event_id)
+        .where(ScheduleEntry.schedule_version_id == active_version_id)
+        .order_by(ScheduleEntry.day_number, ScheduleEntry.start_time, Event.id)
+    )
+    if volunteer_id is not None:
+        stmt = stmt.where(VolunteerAssignment.volunteer_id == volunteer_id)
+    rows = db.execute(stmt).all()
+    grouped: dict[str, list[VolunteerEventAssignmentResponse]] = {}
+    for vol_id, ev_id, ev_name, day_num, start_t, end_t, venue_id, role, assign_status in rows:
+        grouped.setdefault(vol_id, []).append(
+            VolunteerEventAssignmentResponse(
+                event_id=ev_id,
+                event_name=ev_name,
+                day_number=day_num,
+                start_time=start_t,
+                end_time=end_t,
+                venue_id=venue_id,
+                assigned_role=role,
+                assignment_status=assign_status,
+            )
+        )
+    return grouped
 
 
-def get_volunteer_by_id(db: Session, volunteer_id: str) -> Volunteer | None:
-    return db.get(Volunteer, volunteer_id)
+def _availabilities_by_volunteer(
+    db: Session,
+    *,
+    volunteer_id: str | None = None,
+) -> dict[str, list[VolunteerAvailabilityResponse]]:
+    stmt = select(VolunteerAvailability).order_by(
+        VolunteerAvailability.day_number, VolunteerAvailability.start_time
+    )
+    if volunteer_id is not None:
+        stmt = stmt.where(VolunteerAvailability.volunteer_id == volunteer_id)
+    rows = db.scalars(stmt).all()
+    grouped: dict[str, list[VolunteerAvailabilityResponse]] = {}
+    for av in rows:
+        grouped.setdefault(av.volunteer_id, []).append(
+            VolunteerAvailabilityResponse(
+                day_number=av.day_number,
+                start_time=av.start_time,
+                end_time=av.end_time,
+                availability_status=av.availability_status,
+            )
+        )
+    return grouped
+
+
+def _to_volunteer_response(
+    volunteer: Volunteer,
+    assignments: list[VolunteerEventAssignmentResponse] | None = None,
+    availabilities: list[VolunteerAvailabilityResponse] | None = None,
+) -> VolunteerResponse:
+    return VolunteerResponse(
+        id=volunteer.id,
+        festival_id=volunteer.festival_id,
+        name=volunteer.name,
+        role=volunteer.role,
+        skills=list(volunteer.skills),
+        status=volunteer.status,
+        assigned_events=assignments or [],
+        availabilities=availabilities or [],
+    )
+
+
+def list_volunteers(db: Session) -> list[VolunteerResponse]:
+    volunteers = db.scalars(select(Volunteer).order_by(Volunteer.id)).all()
+    assign_map = _active_assignments_by_volunteer(db)
+    avail_map = _availabilities_by_volunteer(db)
+    return [
+        _to_volunteer_response(v, assign_map.get(v.id), avail_map.get(v.id))
+        for v in volunteers
+    ]
+
+
+def get_volunteer_by_id(db: Session, volunteer_id: str) -> VolunteerResponse | None:
+    volunteer = db.get(Volunteer, volunteer_id)
+    if volunteer is None:
+        return None
+    assign_map = _active_assignments_by_volunteer(db, volunteer_id=volunteer_id)
+    avail_map = _availabilities_by_volunteer(db, volunteer_id=volunteer_id)
+    return _to_volunteer_response(volunteer, assign_map.get(volunteer.id), avail_map.get(volunteer.id))
 
 
 def list_budget_categories(db: Session) -> list[BudgetCategory]:

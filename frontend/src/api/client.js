@@ -38,7 +38,7 @@ async function requestJson(path, options = {}) {
   return payload;
 }
 
-function formatTime24To12(timeStr) {
+export function formatTime24To12(timeStr) {
   if (!timeStr) return 'TBD';
   const [hStr, mStr] = timeStr.split(':');
   const h = Number(hStr);
@@ -49,9 +49,35 @@ function formatTime24To12(timeStr) {
   return `${String(hour12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
 }
 
+export function formatEventDate(startDateStr, dayNumber) {
+  if (!startDateStr || !dayNumber) return null;
+  const parts = startDateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (dayNumber - 1)));
+  return dt.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export function normalizeEvent(ev) {
   const dayLabel = ev.day_number ? `Day ${ev.day_number}` : 'Unscheduled';
   const timeLabel = ev.start_time ? formatTime24To12(ev.start_time) : 'TBD';
+  const endTimeLabel = ev.end_time ? formatTime24To12(ev.end_time) : null;
+  const assignedVolunteers = Array.isArray(ev.assigned_volunteers)
+    ? ev.assigned_volunteers.map((a) => ({
+        volunteerId: a.volunteer_id,
+        volunteerName: a.volunteer_name,
+        assignedRole: a.assigned_role,
+        assignmentStatus: a.assignment_status,
+      }))
+    : [];
+  const assignedVolunteerCount = Number(
+    ev.assigned_volunteer_count ??
+      assignedVolunteers.filter((a) => a.assignmentStatus !== 'Cancelled').length
+  );
   return {
     id: ev.id,
     festivalId: ev.festival_id,
@@ -63,10 +89,14 @@ export function normalizeEvent(ev) {
     startTime: ev.start_time || null,
     endTime: ev.end_time || null,
     timeSlot: ev.day_number ? `${dayLabel} • ${timeLabel}` : 'Unscheduled',
+    timeRange: ev.start_time && endTimeLabel ? `${timeLabel} - ${endTimeLabel}` : timeLabel,
     status: ev.status || 'Scheduled',
     expectedAttendees: Number(ev.expected_attendees ?? 0),
     budget: Number(ev.original_budget ?? 0),
-    volunteersCount: Number(ev.target_volunteers ?? 0),
+    volunteersCount: assignedVolunteerCount,
+    assignedVolunteerCount,
+    targetVolunteers: Number(ev.target_volunteers ?? 0),
+    assignedVolunteers,
     minVolunteers: ev.min_volunteers ?? null,
     durationMinutes: ev.duration_minutes ?? null,
     priority: ev.priority ?? null,
@@ -96,6 +126,35 @@ export function normalizeVolunteer(vol) {
     role: vol.role,
     skills: Array.isArray(vol.skills) ? vol.skills : [],
     status: vol.status,
+    assignedEvents: Array.isArray(vol.assigned_events)
+      ? vol.assigned_events.map((a) => {
+          const dayLabel = a.day_number ? `Day ${a.day_number}` : 'Unscheduled';
+          const startLabel = a.start_time ? formatTime24To12(a.start_time) : 'TBD';
+          const endLabel = a.end_time ? formatTime24To12(a.end_time) : null;
+          return {
+            eventId: a.event_id,
+            eventName: a.event_name,
+            dayNumber: a.day_number ?? null,
+            startTime: a.start_time ?? null,
+            endTime: a.end_time ?? null,
+            timeSlot: a.day_number
+              ? `${dayLabel} • ${startLabel}${endLabel ? ` - ${endLabel}` : ''}`
+              : 'Unscheduled',
+            venueId: a.venue_id ?? null,
+            assignedRole: a.assigned_role,
+            assignmentStatus: a.assignment_status,
+          };
+        })
+      : [],
+    availabilities: Array.isArray(vol.availabilities)
+      ? vol.availabilities.map((av) => ({
+          dayNumber: av.day_number,
+          startTime: av.start_time,
+          endTime: av.end_time,
+          timeWindow: `Day ${av.day_number}: ${formatTime24To12(av.start_time)} - ${formatTime24To12(av.end_time)}`,
+          availabilityStatus: av.availability_status,
+        }))
+      : [],
   };
 }
 
@@ -121,7 +180,7 @@ export function normalizeSponsor(s) {
   };
 }
 
-function mapLogType(changeType) {
+function mapLogType(changeType, log) {
   if (!changeType) return 'System';
   if (
     changeType.includes('Crisis') ||
@@ -130,33 +189,49 @@ function mapLogType(changeType) {
     changeType === 'SponsorWithdrawal' ||
     changeType === 'BudgetReduction' ||
     changeType === 'EventRescheduled' ||
-    changeType === 'EventCancelled'
+    (changeType === 'EventCancelled' && log?.crisis_id != null)
   ) {
     return 'Crisis';
   }
-  if (changeType === 'Completed' || changeType === 'System') {
-    return changeType;
+  if (changeType === 'Completed') {
+    return 'Completed';
+  }
+  if (
+    changeType === 'EventStatusUpdated' ||
+    (changeType === 'EventCancelled' && log?.crisis_id == null)
+  ) {
+    return 'Manual';
+  }
+  if (changeType === 'System') {
+    return 'System';
   }
   return 'System';
 }
 
 export function normalizeLog(log) {
   const created = log.created_at ? new Date(log.created_at).toLocaleString('en-IN') : '';
-  const titleFromState = log.new_state?.title;
-  const actorFromState = log.new_state?.actor || 'Festival.AI Backend';
+  const prevState = log.previous_state || null;
+  const newState = log.new_state || null;
+  const titleFromState = newState?.title;
+  const actorFromState = newState?.actor || 'Festival.AI Backend';
   const impactFromState =
-    log.new_state?.impact ||
+    newState?.impact ||
     (log.schedule_version_id ? `Schedule v${log.schedule_version_id}` : log.change_type);
 
   return {
     id: `LOG-${log.id}`,
     timestamp: created,
-    type: mapLogType(log.change_type),
+    type: mapLogType(log.change_type, log),
     changeType: log.change_type,
     actor: actorFromState,
     title: titleFromState || `${log.change_type}${log.event_id ? ` (${log.event_id})` : ''}`,
     description: log.reason,
     impact: impactFromState,
+    eventId: log.event_id || newState?.event_id || null,
+    crisisId: log.crisis_id || null,
+    scheduleVersionId: log.schedule_version_id || null,
+    previousState: prevState,
+    newState: newState,
   };
 }
 

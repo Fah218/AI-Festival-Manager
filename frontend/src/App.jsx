@@ -161,7 +161,7 @@ export default function App() {
           />
         );
       case 'schedule':
-        return <SchedulePlanner events={events} venues={venues} />;
+        return <SchedulePlanner events={events} venues={venues} festival={festival} />;
       case 'venues':
         return (
           <VenueManagement
@@ -171,7 +171,7 @@ export default function App() {
           />
         );
       case 'volunteers':
-        return <VolunteerManagement volunteers={volunteers} />;
+        return <VolunteerManagement volunteers={volunteers} events={events} festival={festival} />;
       case 'budget':
         return <BudgetFinance festival={festival} budgetItems={budgetItems} sponsors={sponsors} />;
       case 'crisis':

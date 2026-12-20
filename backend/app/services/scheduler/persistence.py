@@ -100,7 +100,10 @@ def load_problem_from_db(
         assign_rows = session.execute(
             select(ScheduleEntry.event_id, VolunteerAssignment.volunteer_id)
             .join(VolunteerAssignment, VolunteerAssignment.schedule_entry_id == ScheduleEntry.id)
-            .where(ScheduleEntry.schedule_version_id == active_version.id)
+            .where(
+                ScheduleEntry.schedule_version_id == active_version.id,
+                VolunteerAssignment.assignment_status != "Cancelled",
+            )
         ).all()
         for eid, vid in assign_rows:
             locked_vols_by_event.setdefault(eid, []).append(vid)
