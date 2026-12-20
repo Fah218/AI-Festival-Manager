@@ -2,12 +2,27 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func, select
 
 from app.api.routes import api_router
+from app.db.init_db import init_db
+from app.db.seed import seed_all
+from app.db.session import get_session
+from app.models.festival import Festival
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    with get_session() as db:
+        if (db.scalar(select(func.count(Festival.id))) or 0) == 0:
+            seed_all(db)
+    yield
 
 
 def _get_cors_origins() -> list[str]:
@@ -25,6 +40,7 @@ app = FastAPI(
     title="Festival.AI API",
     description="Backend API for Festival.AI — AI-Powered College Festival Crisis Management System.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
