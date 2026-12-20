@@ -1,4 +1,4 @@
-"""Google OR-Tools CP-SAT initial festival scheduling engine."""
+﻿"""Google OR-Tools CP-SAT initial festival scheduling engine."""
 
 from __future__ import annotations
 
@@ -322,8 +322,8 @@ def solve_schedule(
         model.Maximize(sum(objective_terms))
 
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = time_limit_seconds
-    solver.parameters.num_search_workers = 0
+    solver.parameters.max_time_in_seconds = max(time_limit_seconds, 10.0)
+    solver.parameters.num_search_workers = 1
 
     raw_status = solver.Solve(model)
     status = _STATUS_MAP.get(raw_status, SolverStatus.UNKNOWN)
@@ -412,3 +412,4 @@ def solve_schedule(
         diagnostics=result.diagnostics,
         validation=validation,
     )
+
