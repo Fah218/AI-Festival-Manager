@@ -11,11 +11,14 @@ from app.api.routes import api_router
 
 
 def _get_cors_origins() -> list[str]:
-    raw = os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,https://ai-festival-manager.vercel.app",
-    )
-    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+    raw = os.getenv("CORS_ORIGINS", "")
+    origins = {origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()}
+    origins.update({
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://ai-festival-manager.vercel.app",
+    })
+    return list(origins)
 
 
 app = FastAPI(
