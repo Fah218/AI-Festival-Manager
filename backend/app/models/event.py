@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -56,11 +56,11 @@ class Event(TimestampMixin, Base):
     target_volunteers: Mapped[int] = mapped_column(Integer, nullable=False)
 
     # Assumed / scheduler-enrichment fields (nullable until confirmed)
-    duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     setup_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cleanup_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    priority: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    min_volunteers: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    priority: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    min_volunteers: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     required_facilities: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
 
     # Relationships

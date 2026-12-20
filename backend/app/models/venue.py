@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -46,7 +46,7 @@ class Venue(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="Open")
     floor: Mapped[str] = mapped_column(String(100), nullable=False)
     facilities: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
-    operating_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    operating_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
 
     # Relationships
     festival: Mapped[Festival] = relationship(back_populates="venues")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, time
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
@@ -50,7 +50,7 @@ class ScheduleVersion(Base):
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="Draft", index=True)
-    parent_version_id: Mapped[int | None] = mapped_column(
+    parent_version_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("schedule_versions.id", ondelete="RESTRICT"), nullable=True
     )
     change_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -60,7 +60,7 @@ class ScheduleVersion(Base):
 
     # Relationships
     festival: Mapped[Festival] = relationship(back_populates="schedule_versions")
-    parent_version: Mapped[ScheduleVersion | None] = relationship(
+    parent_version: Mapped[Optional[ScheduleVersion]] = relationship(
         remote_side=[id],
         back_populates="child_versions",
     )
@@ -116,15 +116,15 @@ class ScheduleEntry(Base):
     event_id: Mapped[str] = mapped_column(
         String(20), ForeignKey("events.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    venue_id: Mapped[str | None] = mapped_column(
+    venue_id: Mapped[Optional[str]] = mapped_column(
         String(20), ForeignKey("venues.id", ondelete="RESTRICT"), nullable=True, index=True
     )
-    day_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    start_time: Mapped[time | None] = mapped_column(Time, nullable=True)
-    end_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    day_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    start_time: Mapped[Optional[time]] = mapped_column(Time, nullable=True)
+    end_time: Mapped[Optional[time]] = mapped_column(Time, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="Scheduled", index=True)
     planned_cost: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cancellation_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -132,7 +132,7 @@ class ScheduleEntry(Base):
     # Relationships
     schedule_version: Mapped[ScheduleVersion] = relationship(back_populates="entries")
     event: Mapped[Event] = relationship(back_populates="schedule_entries")
-    venue: Mapped[Venue | None] = relationship(back_populates="schedule_entries")
+    venue: Mapped[Optional[Venue]] = relationship(back_populates="schedule_entries")
     volunteer_assignments: Mapped[list[VolunteerAssignment]] = relationship(
         back_populates="schedule_entry",
         passive_deletes=True,
